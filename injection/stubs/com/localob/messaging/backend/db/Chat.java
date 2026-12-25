@@ -7,5 +7,6 @@ public final class Chat implements com.localob.messaging.backend.domain.Chat {
     public native kotlinx.coroutines.flow.StateFlow<Boolean> getReadReceiptsFlow();
     public native io.objectbox.relation.ToOne<Message> getDbLatestMessage();
     public native String getGuid();
+    public native Object setTyping(boolean typing, kotlin.coroutines.Continuation<?> continuation);
     public native io.objectbox.relation.ToMany<Handle> getHandles();
 }
