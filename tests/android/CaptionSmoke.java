@@ -19,6 +19,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Uses the real warning label composable with synthetic data on an offline test emulator. */
 public final class CaptionSmoke extends Instrumentation {
+    // Started once: a second startActivitySync would wait forever for the already running activity.
+    private Activity shown;
     @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
 
     @Override public void onStart() {
@@ -40,6 +42,7 @@ public final class CaptionSmoke extends Instrumentation {
         require(intent != null, "test target has no launcher");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Activity activity = startActivitySync(intent);
+        shown = activity;
         ClassLoader loader = activity.getClassLoader();
         Class<?> composeView = loader.loadClass("androidx.compose.ui.platform.ComposeView");
         Class<?> composer = loader.loadClass("androidx.compose.runtime.Composer");
@@ -163,9 +166,7 @@ public final class CaptionSmoke extends Instrumentation {
 
     /** Composes the real patched bubbleFillColor inside and outside the red wrapper. */
     private void checkBubbleColor() throws Exception {
-        Context target = getTargetContext();
-        Intent intent = target.getPackageManager().getLaunchIntentForPackage(target.getPackageName());
-        Activity activity = startActivitySync(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Activity activity = shown;
         ClassLoader loader = activity.getClassLoader();
         Class<?> composeView = loader.loadClass("androidx.compose.ui.platform.ComposeView");
         Class<?> composer = loader.loadClass("androidx.compose.runtime.Composer");

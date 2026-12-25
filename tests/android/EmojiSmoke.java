@@ -182,8 +182,8 @@ public final class EmojiSmoke extends Instrumentation {
                     if (!m.getName().equals("invoke")) return objectMethod(p, m.getName(), a);
                     try {
                         bind.invoke(null, state);
-                        List<?> matches = (List<?>) ((Map<?, ?>) apply.invoke(null, stock)).get(flags);
-                        Object entry = section.invoke(null, "Flags", icon, matches, cell);
+                        List<?> matches = (List<?>) ((Map<?, ?>) apply.invoke(null, stock)).values().iterator().next();
+                        Object entry = section.invoke(null, "Smileys", icon, matches, cell);
                         Object rows = sections.invoke(null, Collections.singletonList(entry));
                         grid.invoke(null, rows, state, fixed, null, a[0], 0);
                     } catch (Throwable error) { problem.compareAndSet(null, error); }
