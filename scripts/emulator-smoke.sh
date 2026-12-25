@@ -56,7 +56,7 @@ fi
 settings_pass=0
 if run_fixture SettingsSmoke OB_SETTINGS_OK settings-test.txt; then
   settings_pass=1
-  printf '%s\n' 'Offline settings tests passed: stock typing gate, default and chat overrides, scoped merged routing, wallpaper and link choices, receipt mode and legacy precedence, typing-prelude timing bounds, and seven rendered rows.'
+  printf '%s\n' 'Offline settings tests passed: stock typing gate, default and chat overrides, scoped merged routing, wallpaper and link choices, receipt mode and legacy precedence, typing-prelude timing bounds, and eight rendered rows.'
 else
   printf '%s\n' 'Offline settings tests did not pass.' >&2
 fi
@@ -74,4 +74,11 @@ if run_fixture InlineSmoke OB_INLINE_OK inline-test.txt; then
 else
   printf '%s\n' 'Offline inline effect tests did not pass.' >&2
 fi
-(( pin_pass && caption_pass && data_pass && settings_pass && emoji_pass && inline_pass ))
+download_pass=0
+if run_fixture DownloadSmoke OB_DOWNLOAD_OK download-test.txt; then
+  download_pass=1
+  printf '%s\n' 'Offline download tests passed: policy table, real Data Saver and Wi-Fi only gating of the patched screen reads, and tap-to-fetch for a stacked photo and a voice message.'
+else
+  printf '%s\n' 'Offline download tests did not pass.' >&2
+fi
+(( pin_pass && caption_pass && data_pass && settings_pass && emoji_pass && inline_pass && download_pass ))

@@ -37,7 +37,7 @@ fun injectionBundle(name: String, vararg sources: String) {
         source(injection.dir("src"))
         include(*sources)
         classpath = pinCompile + files(compileHostStubs)
-        if (name == "Receipt" || name == "Prelude") classpath += files(tasks.named("compileSettingsHelper"))
+        if (name == "Receipt" || name == "Prelude" || name == "AutoDownload") classpath += files(tasks.named("compileSettingsHelper"))
         options.release.set(8)
         destinationDirectory.set(layout.buildDirectory.dir("injection/$name/classes"))
     }
@@ -79,3 +79,5 @@ tasks.processResources { from(rootProject.file("third-party/UNICODE-LICENSE.txt"
 injectionBundle("Prelude", "**/ScheduledTyping.java")
 
 injectionBundle("Inline", "**/InlineEffects.java")
+
+injectionBundle("AutoDownload", "**/AutoDownload.java")

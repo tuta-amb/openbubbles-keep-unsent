@@ -22,7 +22,10 @@ public final class DisplaySettings {
     private static final ThreadLocal<Chat> approvedMergedTarget = new ThreadLocal<>();
     private DisplaySettings() {}
 
+    private static volatile Context context;
+
     public static void init(Context app) {
+        context = app;
         prefs = app.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE);
     }
 
@@ -34,6 +37,7 @@ public final class DisplaySettings {
     }
 
     static SharedPreferences store() { return prefs; }
+    static Context app() { return context; }
     static void observe() { Ui.revision.getValue(); }
     static void invalidate() { Ui.revision.setValue(Ui.revision.getValue() + 1); }
 
@@ -143,6 +147,16 @@ public final class DisplaySettings {
     public static void linkPreviewRow(Composer composer) {
         switchRow(1789535212, "Show link previews", "When off, show a plain, tappable link instead.",
             LINK_PREVIEWS, composer);
+    }
+
+    static final String DOWNLOAD_WIFI_ONLY = "download_wifi_only";
+
+    static boolean downloadWifiOnly() { return toggle(DOWNLOAD_WIFI_ONLY); }
+
+    public static void wifiDownloadRow(Composer composer) {
+        switchRow(1789535215, "Auto-download on Wi-Fi only",
+            "Cellular and metered networks wait for a tap. Android Data Saver always pauses auto-download.",
+            DOWNLOAD_WIFI_ONLY, composer);
     }
 
     public static void wallpaperRow(Chat chat, Composer composer) {

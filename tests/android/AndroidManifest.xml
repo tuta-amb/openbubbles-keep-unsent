@@ -13,4 +13,6 @@
         android:targetPackage="com.openbubbles.messaging" />
     <instrumentation android:name="lol.stag.ob.smoke.InlineSmoke"
         android:targetPackage="com.openbubbles.messaging" />
+    <instrumentation android:name="lol.stag.ob.smoke.DownloadSmoke"
+        android:targetPackage="com.openbubbles.messaging" />
 </manifest>
