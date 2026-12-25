@@ -116,6 +116,8 @@ public final class SettingsSmoke extends Instrumentation {
         loader.loadClass(backend + "db.Chat$markRead$2").getDeclaredMethods();
         loader.loadClass("com.localob.messaging.app.settings.SettingsScreenKt").getDeclaredMethods();
         loader.loadClass("com.localob.messaging.app.messaging.ChatSettingsScreenKt").getDeclaredMethods();
+        // The long-press menu hooks live here.
+        loader.loadClass("com.localob.messaging.app.messaging.ConversationViewScreenKt").getDeclaredMethods();
         Method autoRead = modes.getMethod("autoRead", chat);
         Method notify = manual.getMethod("notifyDelivery", event, chat, boolean.class, context, session);
         Object first = chat.getConstructor().newInstance(), other = chat.getConstructor().newInstance();
