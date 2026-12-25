@@ -41,6 +41,7 @@ public final class EmojiSmoke extends Instrumentation {
         try {
             ClassLoader loader = getTargetContext().getClassLoader();
             Map<Object, List<Object>> stock = syntheticCatalog(loader);
+            verifyPatchedClasses(loader);
             checkSearch(loader, stock);
             for (int i = 0; i < 26; i++) roundTrip(loader, new String(Character.toChars(0x1F1E6 + i)));
             roundTrip(loader, FLAG);
@@ -51,6 +52,18 @@ public final class EmojiSmoke extends Instrumentation {
         } catch (Throwable failure) {
             result.putString("stream", android.util.Log.getStackTraceString(failure));
             finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    // ART only verifies a class when it is initialized, so a bad patch can hide until the user opens
+    // that screen. Initialize every class any patch edits.
+    private static void verifyPatchedClasses(ClassLoader loader) throws Exception {
+        for (String name : new String[]{
+                "app.LocalObApplication", "app.settings.SettingsScreenKt", "app.messaging.ChatSettingsScreenKt",
+                "app.messaging.ConversationViewScreenKt", "app.messaging.EmojiPickerKt",
+                "app.messaging.composer.AttachmentPickerOverlay_androidKt", "app.messaging.composer.EmojiStickersKt",
+                "backend.rustpush.ReceiptSender", "backend.db.Chat", "backend.domain.MergedChat"}) {
+            Class.forName(APP + name, true, loader);
         }
     }
 
@@ -152,8 +165,9 @@ public final class EmojiSmoke extends Instrumentation {
         Method chooser = search.getDeclaredMethod("query", gridClass);
         chooser.setAccessible(true);
         Method change = loader.loadClass("androidx.compose.runtime.MutableState").getMethod("setValue", Object.class);
-        Method apply = search.getMethod("tapbacks", Map.class, gridClass);
-        Method sections = search.getMethod("sections", List.class, gridClass);
+        Method bind = search.getMethod("bind", gridClass);
+        Method apply = search.getMethod("tapbacks", Map.class);
+        Method sections = search.getMethod("sections", List.class);
         Method getEmoji = pickerEmoji.getMethod("getEmoji");
         Object companion = modifier.getField("Companion").get(null);
         Object flags = loader.loadClass(PICKER + "EmojiCategory").getField("FLAGS").get(null);
@@ -173,9 +187,10 @@ public final class EmojiSmoke extends Instrumentation {
                 Object content = Proxy.newProxyInstance(loader, new Class<?>[]{function2}, (p, m, a) -> {
                     if (!m.getName().equals("invoke")) return objectMethod(p, m.getName(), a);
                     try {
-                        List<?> matches = (List<?>) ((Map<?, ?>) apply.invoke(null, stock, state)).get(flags);
+                        bind.invoke(null, state);
+                        List<?> matches = (List<?>) ((Map<?, ?>) apply.invoke(null, stock)).get(flags);
                         Object entry = section.invoke(null, "Flags", icon, matches, cell);
-                        Object rows = sections.invoke(null, Collections.singletonList(entry), state);
+                        Object rows = sections.invoke(null, Collections.singletonList(entry));
                         grid.invoke(null, rows, state, fixed, null, a[0], 0);
                     } catch (Throwable error) { problem.compareAndSet(null, error); }
                     return unit;

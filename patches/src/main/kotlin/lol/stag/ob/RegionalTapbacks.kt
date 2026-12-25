@@ -37,8 +37,8 @@ val regionalIndicators = bytecodePatch(
             ?: throw PatchException("Reaction picker not found")
         val stickers = mutableClassDefBy(STICKERS).methods.singleOrNull { it.name == "EmojiStickers" && it.returnType == "V" }
             ?: throw PatchException("Sticker emoji picker not found")
-        reactions.search(PICKER, "ReactionPicker\$lambda\$1", 25, "tapbacks", 0, "v20", 13)
-        stickers.search(STICKERS, "EmojiStickers\$lambda\$1", 16, "stickers", 1, "v13", 12)
+        reactions.search(PICKER, "ReactionPicker\$lambda\$1", 25, "tapbacks", 0, "v20")
+        stickers.search(STICKERS, "EmojiStickers\$lambda\$1", 16, "stickers", 1, "v13")
 
         val grid = methods.singleOrNull { it.name == "PickerGrid" && it.returnType == "V" }
             ?: throw PatchException("Shared picker grid not found")
@@ -63,7 +63,7 @@ val regionalIndicators = bytecodePatch(
 }
 
 private fun MutableMethod.search(owner: String, read: String, registers: Int, filter: String,
-                                 first: Int, grid: String, scratch: Int) {
+                                 first: Int, grid: String) {
     val code = implementation ?: throw PatchException("Picker is missing a body")
     val from = code.oneCall(owner, read)
     val call = code.oneCall(PICKER, "PickerGrid")
@@ -73,14 +73,17 @@ private fun MutableMethod.search(owner: String, read: String, registers: Int, fi
         range?.startRegister == first && range.registerCount == 6, "search filter and grid arguments")
     // Apply the query before the stock remember() key reads the catalog. This keeps both pickers'
     // own taps, sticker drags and variant controls, and doesn't touch their shared base catalog.
+    // Hand the grid over with a range invoke so no register has to be borrowed. These large Compose
+    // methods keep values live in registers that look free, and ART rejects the class if one changes type.
+    val bind = "invoke-static/range {$grid .. $grid}, $SEARCH->bind($GRID)V"
     addInstructions(call, """
-        move-object/from16 v$scratch, $grid
-        invoke-static {v$first, v$scratch}, $SEARCH->sections(Ljava/util/List;$GRID)Ljava/util/List;
+        $bind
+        invoke-static {v$first}, $SEARCH->sections(Ljava/util/List;)Ljava/util/List;
         move-result-object v$first
     """)
     addInstructions(from + 2, """
-        move-object/from16 v$scratch, $grid
-        invoke-static {v0, v$scratch}, $SEARCH->$filter(Ljava/util/Map;$GRID)Ljava/util/Map;
+        $bind
+        invoke-static {v0}, $SEARCH->$filter(Ljava/util/Map;)Ljava/util/Map;
         move-result-object v0
     """)
 }

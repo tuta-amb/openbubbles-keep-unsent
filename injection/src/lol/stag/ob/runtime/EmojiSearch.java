@@ -33,7 +33,11 @@ public final class EmojiSearch {
                 EmojiPickerKt.stagEmojiSearchLabel("Search emoji", composer);
                 return Unit.INSTANCE;
             });
+    // The grid of the picker being composed. Set right before each call below, on the composing thread.
+    private static LazyGridState bound;
     private EmojiSearch() {}
+
+    public static void bind(LazyGridState grid) { bound = grid; }
 
     private static final class Index {
         static final Map<String, String> WORDS = new HashMap<>();
@@ -105,12 +109,12 @@ public final class EmojiSearch {
         return result;
     }
 
-    public static Map<EmojiCategory, List<PickerEmoji>> tapbacks(Map<EmojiCategory, List<PickerEmoji>> stock, LazyGridState grid) {
-        return filtered(stock, query(grid).getValue(), true);
+    public static Map<EmojiCategory, List<PickerEmoji>> tapbacks(Map<EmojiCategory, List<PickerEmoji>> stock) {
+        return filtered(stock, query(bound).getValue(), true);
     }
 
-    public static Map<EmojiCategory, List<PickerEmoji>> stickers(Map<EmojiCategory, List<PickerEmoji>> stock, LazyGridState grid) {
-        return filtered(stock, query(grid).getValue(), false);
+    public static Map<EmojiCategory, List<PickerEmoji>> stickers(Map<EmojiCategory, List<PickerEmoji>> stock) {
+        return filtered(stock, query(bound).getValue(), false);
     }
 
     private static final class SearchSections extends AbstractList<PickerSection> {
@@ -120,8 +124,8 @@ public final class EmojiSearch {
         @Override public int size() { return visible.size(); }
     }
 
-    public static List<PickerSection> sections(List<PickerSection> stock, LazyGridState grid) {
-        if (query(grid).getValue().trim().isEmpty()) return new SearchSections(stock);
+    public static List<PickerSection> sections(List<PickerSection> stock) {
+        if (query(bound).getValue().trim().isEmpty()) return new SearchSections(stock);
         List<PickerSection> visible = new ArrayList<>(stock.size());
         for (PickerSection item : stock) {
             String title = item.getTitle();
