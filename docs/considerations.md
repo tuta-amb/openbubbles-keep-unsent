@@ -1,0 +1,33 @@
+# Install and test considerations
+
+## Before installing on your phone
+
+- Only ARM64 `com.openbubbles.messaging` `2.0.0`/`20002304` was targeted. Keep the old app and a readable backup until you decide you're ready. [OpenBubbles backup and restore](https://openbubbles.app/docs/backupandrestore.html) · [Activation FAQ](https://openbubbles.app/docs/faq.html) · [Renewal help](https://openbubbles.app/docs/renewal.html).
+- Android normally rejects an in-place update signed by a different key. The CI fixture uses a disposable key. If building for your own use, keep your signing key private and safe for future updates. Don't uninstall a working build to get past a signature error without a recovery plan.
+- Keep hardware-info and activation files private and on devices you control. Never attach them to an issue, a run log, or a message to someone helping you test. A reactivated client does not necessarily pull your full history.
+- A recalled attachment cannot be rendered if the bytes are missing or no longer obtainable. Storage cleaning can still remove local bytes. This patch uses the app's normal part renderer, so a recalled image may display on its own instead of in the original media group.
+- Quiet typing and read receipt controls apply to the patched installation. Other devices may still send their own status. The manual receipt uses the native latest-message path and doesn't guarantee a recipient device displays it.
+- Plain links suppress the rich card, including its visual metadata. Clicking still opens the link through the app's usual link handling. This is not a firewall: it does not change the app's background preview-fetch policy.
+
+## What verification means
+
+| Check | Evidence / boundary |
+| --- | --- |
+| Build and coordinate validation | JDK 21 builds a Morphe bundle. The parser test exercises valid coordinates, boundaries and malformed input. |
+| Patch application | The fixture script checks the stock archive hash and split signer, applies the selected patches together, then checks package/build, ARM64 libraries and the output signature. No app APK is uploaded. |
+| Offline emulator launch | The separate CI step installs the patched ARM64 APK on an API 35 emulator with ARM64 binary translation, checks it opens and stays foreground, and checks the crash log. See the live run for pass/fail. This does not validate authenticated screens or GrapheneOS. |
+| Feature UI and live iMessage | Not verified by an offline launcher test. Use a consenting second account/device with synthetic content. Don't use important conversations or your only working install as the test case. |
+
+## Feature checklist for an activated test install
+
+- **Unsend:** Have the other test device send text, an image, a generic document and a voice message. Open/cache each once and then have the other device unsend each. Check content stays visible beside a red/error-colored caption and each attachment still opens. Repeat with an unopened attachment and record whether it was actually downloaded. Test your own outgoing unsend and compare with stock. Check mixed parts/carousels and older edits for regressions.
+- **Pin:** Open the normal Location attachment entry. Verify invalid inputs can't attach; valid coordinates only create a draft. Cancel the draft once. Send a neutral test pin, then check the recipient sees the entered coordinates. Separately check the stock Use GPS option with the expected permission prompt.
+- **Read/typing:** Compare with the second device using its receipts and typing settings on. Confirm it still shows inbound indicators on your patched device, while opening/typing on yours sends no automatic participant status. Long-press an eligible direct chat and explicitly send one receipt. Verify local unread behavior and, if available, own-device sync separately. Try a group and a merged chat and confirm no misleading manual option appears.
+- **Wallpaper and links:** Confirm a set wallpaper is hidden locally, still visible to the other device where supported, and returns when rebuilt without the patch. Test a bare URL, URL plus conversation text, a rich card, and a reaction overlay. Text and links should remain, without titles/thumbnails/cards supplied by metadata. Test a malformed URL and long-press gestures too.
+
+## Review before declaring stable
+
+- Review the bytecode against the exact device APK variant, especially register assumptions and Compose group balance around recalled parts and the new chat menu row.
+- Test notification behavior, mixed attachment downloads and partially recalled messages. No claim is made that Android notifications log unsends or that bytes survive clearing the cache.
+- Check how contacts, groups, merged chats, and multiple devices affect status in practice. The manual action is scoped to a single eligible chat, not account-wide control over every device.
+- Scope candidates still on the table: always-visible timestamps, granular attachment download/autoplay controls, keep unread until explicitly cleared. They are not in this bundle.
