@@ -109,6 +109,8 @@ public final class ThreadSmoke extends Instrumentation {
 
         target.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE).edit().putInt("receipt_mode", 1).commit();
         String root = "9A500C88-F40D-452E-B320-A96D33199800";
+        target.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE).edit()
+            .putBoolean("receipt_sent_read:" + root, "menusent".equals(args.getString("screen"))).commit();
         Class<?> messageClass = loader.loadClass(APP + "backend.db.Message");
         String[] texts = {"Thread root message", "First reply in the thread", "Second reply in the thread"};
         for (int i = 0; i < texts.length; i++) {
@@ -142,7 +144,7 @@ public final class ThreadSmoke extends Instrumentation {
             else if (name.equals("kotlin.Pair")) values[i] = null;
             else values[i] = value(types[i]);
         }
-        if ("menu".equals(args.getString("screen"))) {
+        if (args.getString("screen", "").startsWith("menu")) {
             for (Method method : view.getDeclaredMethods()) if (method.getName().equals("ReactionOverlay")) overlay = method;
             overlay.setAccessible(true);
             types = overlay.getParameterTypes();

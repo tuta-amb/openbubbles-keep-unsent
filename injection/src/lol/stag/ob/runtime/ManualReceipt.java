@@ -1,6 +1,7 @@
 package lol.stag.ob.runtime;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -49,6 +50,9 @@ public final class ManualReceipt {
     private static final ThreadLocal<Pending> manualDelivery = new ThreadLocal<>();
     private static final long TTL_MS = 15 * 60_000L;
     private static final Map<String, Pending> pending = new LinkedHashMap<>();
+    private static final String SENT_READ = "receipt_sent_read:";
+    private static final String SENT_DELIVERED = "receipt_sent_delivered:";
+
     // The long-press menu being composed. Bound at the top of each composition, on the composing thread.
     private static ReactionTarget menuTarget;
     private static Function0<?> menuDismiss;
@@ -146,6 +150,13 @@ public final class ManualReceipt {
         if (target == null) return stock;
         Context context = composer.consume(AndroidCompositionLocals_androidKt.getLocalContext()).getApplicationContext();
         List<Object> items = new ArrayList<>(stock);
+        SharedPreferences sent = sentReceipts(context);
+        // A sent receipt cannot be taken back, so its action stays visible but greyed out.
+        if (sent.getBoolean(SENT_READ + target.guid, false)) {
+            items.add(new MessageActionItem("Read receipt sent",
+                Drawable1_commonMainKt.getIc_visibility(Res.drawable.INSTANCE), false, () -> Unit.INSTANCE));
+            return items;
+        }
         items.add(new MessageActionItem("Send read receipt",
             Drawable1_commonMainKt.getIc_visibility(Res.drawable.INSTANCE), true, () -> {
                 dismiss.invoke();
@@ -153,7 +164,11 @@ public final class ManualReceipt {
                     (unused, continuation) -> send(context, chat, message, target.guid, continuation));
                 return Unit.INSTANCE;
             }));
-        if (mode == ReceiptModes.NONE && pendingFor(target, sessionOrNull(), false) != null) {
+        if (mode != ReceiptModes.NONE) return items;
+        if (sent.getBoolean(SENT_DELIVERED + target.guid, false)) {
+            items.add(new MessageActionItem("Marked delivered",
+                Drawable0_commonMainKt.getIc_check(Res.drawable.INSTANCE), false, () -> Unit.INSTANCE));
+        } else if (pendingFor(target, sessionOrNull(), false) != null) {
             items.add(new MessageActionItem("Mark delivered",
                 Drawable0_commonMainKt.getIc_check(Res.drawable.INSTANCE), true, () -> {
                     dismiss.invoke();
@@ -165,6 +180,10 @@ public final class ManualReceipt {
         return items;
     }
 
+    private static SharedPreferences sentReceipts(Context context) {
+        return context.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE);
+    }
+
     private static Object finished(Context context, String text) {
         new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show());
         return Unit.INSTANCE;
@@ -172,12 +191,13 @@ public final class ManualReceipt {
 
     /** Reports the outcome of a native send, which completes on a background thread. */
     private static Continuation<Unit> reporting(Context context, Continuation<? super Unit> next,
-                                                String sent, String failed) {
+                                                String sentKey, String sent, String failed) {
         return new Continuation<Unit>() {
             @Override public CoroutineContext getContext() { return next.getContext(); }
             @Override public void resumeWith(Object result) {
                 try {
                     ResultKt.throwOnFailure(result);
+                    sentReceipts(context).edit().putBoolean(sentKey, true).apply();
                     finished(context, sent);
                 } catch (Exception e) {
                     Log.w("OpenBubblesPatches", failed);
@@ -226,7 +246,7 @@ public final class ManualReceipt {
         try {
             manualTarget.set(verified);
             Object result = ReceiptSender.INSTANCE.sendReadReceipt(RustSession.INSTANCE.requireCurrent(), chat, true,
-                reporting(context, continuation, "Read receipt sent", failed));
+                reporting(context, continuation, SENT_READ + expectedGuid, "Read receipt sent", failed));
             // The native send always suspends. Returning at once means the stock sender skipped it.
             if (result != IntrinsicsKt.getCOROUTINE_SUSPENDED()) return finished(context, failed);
             return result;
@@ -253,7 +273,7 @@ public final class ManualReceipt {
         try {
             manualDelivery.set(entry);
             Object result = ReceiptSender.INSTANCE.markCertified(session, entry.event,
-                reporting(context, continuation, "Marked delivered", failed));
+                reporting(context, continuation, SENT_DELIVERED + guid, "Marked delivered", failed));
             if (result != IntrinsicsKt.getCOROUTINE_SUSPENDED()) return finished(context, failed);
             return result;
         } catch (Exception e) {

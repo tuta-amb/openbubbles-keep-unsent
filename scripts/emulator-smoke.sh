@@ -91,7 +91,8 @@ else
 fi
 thread_pass=0
 if run_fixture ThreadSmoke OB_THREAD_OK thread-test.txt -e screen thread &&
-   run_fixture ThreadSmoke OB_THREAD_OK menu-test.txt -e screen menu; then
+   run_fixture ThreadSmoke OB_THREAD_OK menu-test.txt -e screen menu &&
+   run_fixture ThreadSmoke OB_THREAD_OK menu-sent-test.txt -e screen menusent; then
   thread_pass=1
   printf '%s\n' 'Offline reply thread and long-press menu tests passed: both real composables rendered over a synthetic thread with manual receipts on.'
 else
