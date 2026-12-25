@@ -36,7 +36,7 @@ for split in splits/*.apk; do
   verified=$("$APKSIGNER" verify --print-certs "$split")
   grep -Fxq 'Signer #1 certificate SHA-256 digest: 54336b2f36f9edc8b9027415f75ad07b06054d9b4ac9fe6167532c1286901da2' <<< "$verified"
 done
-names=('Keep incoming unsent messages' 'Send a chosen map pin' 'Do not send typing indicators' 'Send read receipts only on request' 'Hide conversation wallpaper locally' 'Show links without preview cards' 'Show all known message timestamps' 'Add emoji search and regional Tapbacks' 'Add a typing prelude to scheduled sends' 'Add inline text effects' 'Limit automatic attachment downloads' 'Open reply threads at the latest message')
+names=('Keep incoming unsent messages' 'Send a chosen map pin' 'Do not send typing indicators' 'Send read receipts only on request' 'Hide conversation wallpaper locally' 'Show links without preview cards' 'Show all known message timestamps' 'Add emoji search and regional Tapbacks' 'Add a typing prelude to scheduled sends' 'Add inline text effects' 'Limit automatic attachment downloads' 'Open reply threads at the latest message' 'Install alongside stock OpenBubbles')
 patch_flags=()
 for name in "${names[@]}"; do patch_flags+=(--enable="$name"); done
 java -Xmx3g -jar morphe.jar patch --exclusive --validate --unsigned --patches="$bundle" \
@@ -59,7 +59,7 @@ jq -e --argjson expected "$(printf '%s\n' "${names[@]}" | jq -R . | jq -s .)" \
   '.success and (.failedPatches|length == 0) and ((.appliedPatches|sort) == ($expected|sort))' patch-result.json
 "$APKSIGNER" verify --verbose patched.apk
 badging=$("$AAPT2" dump badging patched.apk)
-grep -Fq "package: name='com.openbubbles.messaging' versionCode='20002304' versionName='2.0.0'" <<< "$badging"
+grep -Fq "package: name='com.openbubbles.messaging.patched' versionCode='20002304' versionName='2.0.0'" <<< "$badging"
 grep -Fq "native-code: 'arm64-v8a'" <<< "$badging"
 zipinfo -1 patched.apk | awk '
   /^lib\/arm64-v8a\/.*\.so$/ { arm++ }

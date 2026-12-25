@@ -2,17 +2,17 @@
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <application android:label="OpenBubbles offline smoke test" />
     <instrumentation android:name="lol.stag.ob.smoke.PinSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.CaptionSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.DataSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.SettingsSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.EmojiSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.InlineSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.DownloadSmoke"
-        android:targetPackage="com.openbubbles.messaging" />
+        android:targetPackage="com.openbubbles.messaging.patched" />
 </manifest>

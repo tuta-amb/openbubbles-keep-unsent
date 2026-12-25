@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# != 2 ]]; then echo 'Usage: emulator-smoke.sh PATCHED.apk PRIVATE_OUTPUT_DIR' >&2; exit 2; fi
-app=com.openbubbles.messaging
+app=com.openbubbles.messaging.patched
 adb shell getprop ro.product.cpu.abilist | grep -w arm64-v8a
 adb shell svc wifi disable
 adb shell svc data disable
