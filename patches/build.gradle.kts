@@ -37,6 +37,7 @@ fun injectionBundle(name: String, vararg sources: String) {
         source(injection.dir("src"))
         include(*sources)
         classpath = pinCompile + files(compileHostStubs)
+        if (name == "Receipt") classpath += files(tasks.named("compileSettingsHelper"))
         options.release.set(8)
         destinationDirectory.set(layout.buildDirectory.dir("injection/$name/classes"))
     }
@@ -67,9 +68,10 @@ fun injectionBundle(name: String, vararg sources: String) {
 }
 
 injectionBundle("Pin", "**/Coordinates.java", "**/ManualPin.java")
-injectionBundle("Receipt", "**/ManualReceipt.java")
+
 injectionBundle("Dates", "**/MessageDates.java")
 injectionBundle("Settings", "**/DisplaySettings.java")
+injectionBundle("Receipt", "**/ManualReceipt.java", "**/ReceiptModes.java")
 injectionBundle("RegionalTapbacks", "**/RegionalTapbacks.java", "**/EmojiSearch.java", "**/EmojiNames.java")
 
 tasks.processResources { from(rootProject.file("third-party/UNICODE-LICENSE.txt")) }

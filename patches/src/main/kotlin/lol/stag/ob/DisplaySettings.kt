@@ -41,8 +41,10 @@ internal fun MutableClass.addGlobalSetting(name: String) {
     val call = code.instructions.getOrNull(label + 5)
     val target = (call as? ReferenceInstruction)?.reference as? MethodReference
     checked(section.parameterTypes.getOrNull(7) == SETTINGS_COMPOSER && code.registerCount == 17 &&
-        target?.definingClass == SETTING_ROWS && target.name == "SettingSwitch" &&
-        (call as? RegisterRangeInstruction)?.startRegister == 0, "main settings row insertion")
+        ((target?.definingClass == SETTING_ROWS && target.name == "SettingSwitch" &&
+            (call as? RegisterRangeInstruction)?.startRegister == 0) ||
+         (target?.definingClass == "Llol/stag/ob/runtime/ReceiptModes;" && target.name == "globalRow" &&
+            (call as? Instruction35c)?.registerC == 15)), "main settings row insertion")
     section.addInstructions(label + 6, "invoke-static {v15}, $DISPLAY_SETTINGS->$name($SETTINGS_COMPOSER)V")
 }
 

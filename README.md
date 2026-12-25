@@ -7,7 +7,7 @@ Independent, opt-in Morphe patches for the Android Kotlin app `com.openbubbles.m
 | **Keep incoming unsent messages** | Keeps a received part visible beside the warning-colored unsent caption if the content still exists. Covers text and uses the normal per-part renderer for attachments. Outgoing unsends still behave normally. |
 | **Send a chosen map pin** | Open the location attachment menu and enter decimal coordinates. The pin goes into the draft; it is not sent until you tap Send. Use GPS is still available separately. Does not touch live location or Android's location service. |
 | **Do not send typing indicators** | Sending is off by default. Set **Send typing indicators** in main Settings, or choose **Default**, **On**, or **Off** in a conversation's settings. Incoming indicators are unchanged. |
-| **Send read receipts only on request** | Uses the stock per-chat setting (or the global default). When it is off, eligible received messages in direct iMessage chats get a **Send read receipt** button. It sends the stock Read event with the tapped message as its cutoff. Automatic receipts and incoming status still follow stock behavior. |
+| **Send read receipts only on request** | Choose **No receipts**, **Delivery receipts only**, or **Delivery + read receipts** in Settings. A conversation can override that default. Eligible incoming messages have a manual read button when automatic read receipts are off. In **No receipts**, **Mark delivered** is available only for eligible recent delivery events held in memory. The patch does not resend transport certification. |
 | **Hide conversation wallpaper locally** | Turn on **Hide conversation wallpaper** in a conversation's settings. Wallpapers show by default, with no global override. This does not delete wallpaper or change sync. |
 | **Show links without preview cards** | Use **Show link previews** in main Settings to switch between stock cards and plain, tappable links. Cards are off by default. This does not block preview networking. |
 | **Show all known message timestamps** | Tap a message to see the stored sent date, plus separate delivered and read dates when recorded for an outgoing message. No inferred arrival or local read dates. |
@@ -31,7 +31,7 @@ For a first build, make a signing key on your own device and back it up privatel
 ```sh
 keytool -genkeypair -storetype PKCS12 -keystore openbubbles-local.p12 \
   -alias OpenBubbles -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Local OpenBubbles'
-bash scripts/patch-local.sh /path/to/patches-0.3.0.mpp openbubbles-local.p12 OpenBubbles-patched.apk
+bash scripts/patch-local.sh /path/to/patches-0.4.0.mpp openbubbles-local.p12 OpenBubbles-patched.apk
 ```
 
 For later builds, skip key generation and use the same keystore, alias and application ID. Android still won't update over the differently signed stock app. The script prints the output certificate fingerprint so you can compare future builds.

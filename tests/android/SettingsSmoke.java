@@ -14,10 +14,11 @@ import android.view.View;
 import android.widget.LinearLayout;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Method;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Tests installed patch code and renders the four real native rows with offline synthetic chats. */
+/** Tests installed patch code and renders the six real native rows with offline synthetic chats. */
 public final class SettingsSmoke extends Instrumentation {
     private final AtomicReference<Throwable> uiFailure = new AtomicReference<>();
 
@@ -84,6 +85,7 @@ public final class SettingsSmoke extends Instrumentation {
                     toggle.invoke(null, "link_previews", false);
                     require(Boolean.FALSE.equals(showCards.invoke(null)), "global link card switch did not turn off");
                     override.invoke(null, "offline-first", 0);
+                    checkReceipts(loader, chat, prefs, first);
                 } catch (Throwable failure) { uiFailure.set(failure); }
             });
             if (uiFailure.get() != null) throw new AssertionError("Preference behavior", uiFailure.get());
@@ -96,6 +98,62 @@ public final class SettingsSmoke extends Instrumentation {
         }
     }
 
+    private static void checkReceipts(ClassLoader loader, Class<?> domainChat, SharedPreferences prefs,
+                                      Object displayed) throws Exception {
+        String backend = "com.localob.messaging.backend.";
+        String rust = backend + "rust.";
+        Class<?> chat = loader.loadClass(backend + "db.Chat");
+        Class<?> event = loader.loadClass(rust + "MessageInst");
+        Class<?> context = loader.loadClass(rust + "CertifiedContext");
+        Class<?> session = loader.loadClass(rust + "SharedPushStateHandle");
+        Class<?> modes = loader.loadClass("lol.stag.ob.runtime.ReceiptModes");
+        Class<?> manual = loader.loadClass("lol.stag.ob.runtime.ManualReceipt");
+        // Force ART method verification for the native side of both hooks too.
+        loader.loadClass(backend + "rustpush.ReceiptSender").getDeclaredMethods();
+        loader.loadClass(backend + "db.Chat$markRead$2").getDeclaredMethods();
+        loader.loadClass("com.localob.messaging.app.settings.SettingsScreenKt").getDeclaredMethods();
+        loader.loadClass("com.localob.messaging.app.messaging.ChatSettingsScreenKt").getDeclaredMethods();
+        Method autoRead = modes.getMethod("autoRead", chat);
+        Method notify = manual.getMethod("notifyDelivery", event, chat, boolean.class, context, session);
+        Object first = chat.getConstructor().newInstance(), other = chat.getConstructor().newInstance();
+        chat.getMethod("setGuid", String.class).invoke(first, "offline-first");
+        chat.getMethod("setGuid", String.class).invoke(other, "offline-other");
+        Method legacy = chat.getMethod("setAutoSendReadReceipts", Boolean.class);
+        legacy.invoke(first, Boolean.FALSE);
+        prefs.edit().putInt("receipt_mode", 3).apply();
+        require(Boolean.FALSE.equals(autoRead.invoke(null, first)), "legacy Off was lost on upgrade");
+        require(Boolean.TRUE.equals(autoRead.invoke(null, other)), "global Read did not apply to untouched chat");
+        Method select = modes.getDeclaredMethod("select", domainChat, int.class);
+        select.setAccessible(true);
+        select.invoke(null, displayed, 0);
+        require(prefs.getInt("receipt_mode_chat:offline-first", -1) == 0, "Follow did not override legacy value");
+        require(Boolean.TRUE.equals(autoRead.invoke(null, first)), "Follow did not inherit global Read");
+        legacy.invoke(first, Boolean.TRUE);
+        select.invoke(null, displayed, 1);
+        require(Boolean.FALSE.equals(autoRead.invoke(null, first)), "No receipts did not outweigh legacy On");
+        require(Boolean.TRUE.equals(autoRead.invoke(null, other)), "No receipts leaked to another chat");
+        Constructor<?> certifiedConstructor = context.getDeclaredConstructor(int.class, byte[].class,
+            String.class, String.class, byte[].class, byte[].class);
+        certifiedConstructor.setAccessible(true);
+        Object syntheticContext = certifiedConstructor.newInstance(0, new byte[0], "fixture", "fixture", new byte[0], new byte[0]);
+        require(Boolean.FALSE.equals(notify.invoke(null, null, first, true, syntheticContext, null)),
+            "No receipts leaked delivery notification for the certified route");
+        require(Boolean.TRUE.equals(notify.invoke(null, null, other, true, syntheticContext, null)),
+            "another chat lost its normal delivery notification");
+        require(Boolean.FALSE.equals(notify.invoke(null, null, other, false, syntheticContext, null)),
+            "stock delivery suppression was turned back on");
+        select.invoke(null, displayed, 2);
+        require(Boolean.FALSE.equals(autoRead.invoke(null, first)), "Delivery only enabled automatic Read");
+        require(Boolean.TRUE.equals(notify.invoke(null, null, first, true, syntheticContext, null)),
+            "Delivery only suppressed stock delivered notification");
+        select.invoke(null, displayed, 0);
+        select.invoke(null, null, 1);
+        require(Boolean.FALSE.equals(autoRead.invoke(null, other)), "global No receipts did not suppress Read");
+        require(Boolean.FALSE.equals(notify.invoke(null, null, null, true, syntheticContext, null)),
+            "global No receipts did not handle unknown chat");
+        select.invoke(null, null, 2);
+    }
+
     private String render(Activity activity, ClassLoader loader, Class<?> settings, Class<?> chat,
                           Object first, Object unit) throws Exception {
         Class<?> composer = loader.loadClass("androidx.compose.runtime.Composer");
@@ -103,7 +161,8 @@ public final class SettingsSmoke extends Instrumentation {
         Class<?> function = loader.loadClass("kotlin.jvm.functions.Function2");
         Method wrap = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt")
             .getMethod("composableLambdaInstance", int.class, boolean.class, Object.class);
-        String[] titles = { "typingDefaultRow", "linkPreviewRow", "typingChatRow", "wallpaperRow" };
+        Class<?> modes = loader.loadClass("lol.stag.ob.runtime.ReceiptModes");
+        String[] titles = { "typingDefaultRow", "linkPreviewRow", "globalRow", "typingChatRow", "wallpaperRow", "chatRow" };
         int[] calls = new int[titles.length];
         AtomicReference<LinearLayout> surface = new AtomicReference<>();
         runOnMainSync(() -> {
@@ -113,11 +172,12 @@ public final class SettingsSmoke extends Instrumentation {
                 rows.setBackgroundColor(Color.WHITE);
                 for (int i = 0; i < titles.length; i++) {
                     final int index = i;
-                    Method row = i < 2 ? settings.getMethod(titles[i], composer) : settings.getMethod(titles[i], chat, composer);
+                    Class<?> owner = i == 2 || i == 5 ? modes : settings;
+                    Method row = i < 3 ? owner.getMethod(titles[i], composer) : owner.getMethod(titles[i], chat, composer);
                     Object body = Proxy.newProxyInstance(loader, new Class<?>[] { function }, (p, m, args) -> {
                         if ("invoke".equals(m.getName())) {
                             try {
-                                if (index < 2) row.invoke(null, args[0]);
+                                if (index < 3) row.invoke(null, args[0]);
                                 else row.invoke(null, first, args[0]);
                                 calls[index]++;
                             } catch (Throwable error) { uiFailure.compareAndSet(null, error); }
@@ -166,6 +226,12 @@ public final class SettingsSmoke extends Instrumentation {
     private static Object syntheticChat(ClassLoader loader, Class<?> chat, String guid, Dispatch dispatch) {
         return Proxy.newProxyInstance(loader, new Class<?>[] { chat }, (p, m, args) -> {
             if ("getGuid".equals(m.getName())) return guid;
+            if ("getReadReceiptsFlow".equals(m.getName())) {
+                return Proxy.newProxyInstance(loader, new Class<?>[] { m.getReturnType() }, (flow, method, arguments) -> {
+                    if ("getValue".equals(method.getName())) return Boolean.FALSE;
+                    return objectMethod(flow, method, arguments);
+                });
+            }
             if ("setTyping".equals(m.getName()) && dispatch != null) return dispatch.send(p);
             return objectMethod(p, m, args);
         });

@@ -33,6 +33,10 @@ public final class DisplaySettings {
             SnapshotStateKt.<Integer>structuralEqualityPolicy());
     }
 
+    static SharedPreferences store() { return prefs; }
+    static void observe() { Ui.revision.getValue(); }
+    static void invalidate() { Ui.revision.setValue(Ui.revision.getValue() + 1); }
+
     private static boolean toggle(String name) {
         SharedPreferences store = prefs;
         return store != null && store.getBoolean(name, false);
