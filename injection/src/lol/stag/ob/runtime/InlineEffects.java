@@ -185,8 +185,9 @@ public final class InlineEffects {
             Function1<TextContextMenuBuilderScope, Unit> stock, Composer composer) {
         Context context = composer.consume(AndroidCompositionLocals_androidKt.getLocalContext());
         return scope -> {
-            stock.invoke(scope);
+            // Ahead of the four style toggles, so it is not scrolled out of the overflow list.
             menuItem(state, context, scope);
+            stock.invoke(scope);
             return Unit.INSTANCE;
         };
     }
