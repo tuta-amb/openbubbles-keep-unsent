@@ -21,8 +21,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - name: Build patch bundle
-        run: bash ./gradlew --no-daemon :patches:buildAndroid
+        shell: bash
+        run: |
+          if ! bash ./gradlew --no-daemon :patches:buildAndroid; then
+            sleep 20
+            bash ./gradlew --no-daemon :patches:buildAndroid
+          fi
+      - name: Test coordinate validation
+        run: bash scripts/test-coordinates.sh
       - name: Upload Morphe bundle only
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -30,6 +38,7 @@ jobs:
           path: patches/build/libs/*.mpp
           if-no-files-found: error
   verify:
+    needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -41,14 +50,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build patch bundle
-        run: bash ./gradlew --no-daemon :patches:buildAndroid
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: openbubbles-patches
+          path: bundle
       - name: Validate archive, apply patches, and verify signed arm64 output
         shell: bash
         run: |
           scratch=$(mktemp -d "$RUNNER_TEMP/openbubbles-XXXXXX")
           echo "OB_SCRATCH=$scratch" >> "$GITHUB_ENV"
-          bundle=(patches/build/libs/*.mpp)
+          bundle=(bundle/*.mpp)
           [[ ${#bundle[@]} -eq 1 && -f ${bundle[0]} ]]
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
