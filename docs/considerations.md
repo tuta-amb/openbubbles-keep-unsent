@@ -16,6 +16,7 @@
 | Build and coordinate validation | JDK 21 builds a Morphe bundle. The parser test exercises valid coordinates, boundaries and malformed input. |
 | Patch application | The fixture script checks the stock archive hash and split signer, applies the selected patches together, then checks package/build, ARM64 libraries and the output signature. No app APK is uploaded. |
 | Offline emulator launch | The separate CI step installs the patched ARM64 APK on an API 35 emulator with ARM64 binary translation, checks it opens and stays foreground, and checks the crash log. See the live run for pass/fail. This does not validate authenticated screens or GrapheneOS. |
+| Offline feature fixtures | The instrumented pin check uses a fresh composer state and verifies local validation/vCard creation. The caption check uses the real composable and verifies the red warning over a plain fixture backdrop. Check the live run for each result. These don't test entering a real conversation, receiving an unsend, preserving its content, or sending a message. |
 | Feature UI and live iMessage | Not verified by an offline launcher test. Use a consenting second account/device with synthetic content. Don't use important conversations or your only working install as the test case. |
 
 ## Feature checklist for an activated test install

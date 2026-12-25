@@ -3,4 +3,6 @@
     <application android:label="OpenBubbles offline smoke test" />
     <instrumentation android:name="lol.stag.ob.smoke.PinSmoke"
         android:targetPackage="com.openbubbles.messaging" />
+    <instrumentation android:name="lol.stag.ob.smoke.CaptionSmoke"
+        android:targetPackage="com.openbubbles.messaging" />
 </manifest>

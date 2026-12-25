@@ -29,3 +29,6 @@ adb install --no-streaming "$2/test.apk"
 timeout 80s adb shell am instrument -w -r lol.stag.ob.smoke/.PinSmoke | tee "$2/ui-test.txt"
 grep -Fxq 'INSTRUMENTATION_RESULT: OB_PIN_OK=true' < <(tr -d '\r' < "$2/ui-test.txt")
 printf '%s\n' 'Offline pin test passed: invalid coordinates rejected, valid pin in local draft, GPS callback separate.'
+timeout 80s adb shell am instrument -w -r lol.stag.ob.smoke/.CaptionSmoke | tee "$2/caption-test.txt"
+grep -Fxq 'INSTRUMENTATION_RESULT: OB_CAPTION_OK=true' < <(tr -d '\r' < "$2/caption-test.txt")
+printf '%s\n' 'Offline caption test passed: stock warning composable rendered red text with synthetic data.'

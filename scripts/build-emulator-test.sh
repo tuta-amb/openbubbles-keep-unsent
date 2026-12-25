@@ -8,7 +8,7 @@ tools="$ANDROID_HOME/build-tools/36.0.0"
 android_jar="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p "$scratch/test-build/compiled" "$scratch/test-build/dex"
 cd "$scratch/test-build"
-javac --release 8 -cp "$android_jar" -d compiled "$root/tests/android/PinSmoke.java"
+javac --release 8 -cp "$android_jar" -d compiled "$root/tests/android/"*.java
 jar --create --file test.jar -C compiled .
 "$tools/d8" --lib "$android_jar" --min-api 24 --output dex test.jar
 "$tools/aapt2" link -I "$android_jar" --manifest "$root/tests/android/AndroidManifest.xml" -o unsigned.apk
