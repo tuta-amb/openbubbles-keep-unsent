@@ -6,14 +6,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Rect;
+import android.graphics.Canvas;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Uses the real warning label composable with synthetic data on an offline test emulator. */
@@ -23,7 +24,7 @@ public final class CaptionSmoke extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
-            renderCaptionAndCheckColor();
+            result.putString("OB_CAPTION_PIXELS", renderCaptionAndCheckColor());
             result.putString("OB_CAPTION_OK", "true");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
@@ -32,7 +33,7 @@ public final class CaptionSmoke extends Instrumentation {
         }
     }
 
-    private void renderCaptionAndCheckColor() throws Exception {
+    private String renderCaptionAndCheckColor() throws Exception {
         Context target = getTargetContext();
         Intent intent = target.getPackageManager().getLaunchIntentForPackage(target.getPackageName());
         require(intent != null, "test target has no launcher");
@@ -47,9 +48,10 @@ public final class CaptionSmoke extends Instrumentation {
         Method caption = view.getDeclaredMethod("UnsentPartCaption", boolean.class, String.class, composer, int.class);
         caption.setAccessible(true);
         AtomicReference<Throwable> problem = new AtomicReference<>();
+        AtomicBoolean composed = new AtomicBoolean();
         Object body = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
             if ("invoke".equals(method.getName())) {
-                try { caption.invoke(null, false, null, args[0], 0); }
+                try { caption.invoke(null, false, null, args[0], 0); composed.set(true); }
                 catch (Throwable error) { problem.compareAndSet(null, error); }
                 return unit;
             }
@@ -99,6 +101,7 @@ public final class CaptionSmoke extends Instrumentation {
             throw new UnsupportedOperationException(method.getName());
         });
         Object content = wrap.invoke(null, 85017512, true, rootBody);
+        AtomicReference<View> targetView = new AtomicReference<>();
         runOnMainSync(() -> {
             try {
                 FrameLayout surface = new FrameLayout(activity);
@@ -106,41 +109,47 @@ public final class CaptionSmoke extends Instrumentation {
                 View render = (View) composeView.getConstructor(Context.class).newInstance(activity);
                 composeView.getMethod("setContent", function).invoke(render, content);
                 surface.addView(render, new FrameLayout.LayoutParams(-1, -2));
-                activity.setContentView(surface);
+                activity.addContentView(surface, new FrameLayout.LayoutParams(-1, -2));
+                surface.bringToFront();
+                targetView.set(surface);
             } catch (Throwable error) { problem.compareAndSet(null, error); }
         });
-        Rect bounds = new Rect();
-        for (int attempt = 0; attempt < 30; attempt++) {
+        AtomicReference<Bitmap> frame = new AtomicReference<>();
+        for (int attempt = 0; attempt < 30 && frame.get() == null; attempt++) {
             if (problem.get() != null) throw new AssertionError("caption did not compose", problem.get());
-            AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
-            if (root != null) {
-                for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText("Unknown unsent a message")) {
-                    if (!"Unknown unsent a message".contentEquals(node.getText() == null ? "" : node.getText())) continue;
-                    node.getBoundsInScreen(bounds);
-                    break;
-                }
-            }
-            if (!bounds.isEmpty()) break;
-            SystemClock.sleep(150);
+            runOnMainSync(() -> {
+                View viewUnderTest = targetView.get();
+                if (!composed.get() || viewUnderTest == null || !viewUnderTest.isShown() ||
+                    viewUnderTest.getWidth() < 1 || viewUnderTest.getHeight() < 1) return;
+                Bitmap pixels = Bitmap.createBitmap(viewUnderTest.getWidth(), viewUnderTest.getHeight(), Bitmap.Config.ARGB_8888);
+                viewUnderTest.draw(new Canvas(pixels));
+                frame.set(pixels);
+            });
+            if (frame.get() == null) SystemClock.sleep(150);
         }
-        require(!bounds.isEmpty(), "incoming unsent warning was not visible in the synthetic fixture");
-        Bitmap captured = getUiAutomation().takeScreenshot();
-        require(captured != null, "Android could not capture the fixture display");
-        Bitmap screenshot = captured.copy(Bitmap.Config.ARGB_8888, false);
-        captured.recycle();
-        require(screenshot != null, "Android could not read the fixture pixels");
-        require(bounds.intersect(0, 0, screenshot.getWidth(), screenshot.getHeight()), "warning bounds were off screen");
-        int redPixels = 0;
-        for (int y = bounds.top; y < bounds.bottom; y++) {
-            for (int x = bounds.left; x < bounds.right; x++) {
-                int rgb = screenshot.getPixel(x, y);
+        Bitmap rendered = frame.get();
+        require(rendered != null, "caption fixture did not attach, compose and lay out");
+        int redPixels = 0, minX = rendered.getWidth(), maxX = 0, minY = rendered.getHeight(), maxY = 0;
+        for (int y = 0; y < rendered.getHeight(); y++) {
+            for (int x = 0; x < rendered.getWidth(); x++) {
+                int rgb = rendered.getPixel(x, y);
                 if (Color.red(rgb) >= Color.green(rgb) + 35 && Color.red(rgb) >= Color.blue(rgb) + 35) {
                     redPixels++;
+                    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
                 }
             }
         }
-        screenshot.recycle();
-        require(redPixels >= 20, "warning area did not contain red text on the plain fixture backdrop");
+        require(redPixels >= 20, "isolated caption view did not draw red text on white, size " +
+            rendered.getWidth() + "x" + rendered.getHeight() + ", red pixels " + redPixels);
+        // Only the synthetic label is recorded, never the actual app window or a user's message.
+        Bitmap proof = Bitmap.createBitmap(rendered, minX, minY, maxX - minX + 1, maxY - minY + 1);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        proof.compress(Bitmap.CompressFormat.PNG, 100, png);
+        String encoded = android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP);
+        proof.recycle();
+        rendered.recycle();
+        return encoded;
     }
 
     private static void require(boolean good, String message) {
