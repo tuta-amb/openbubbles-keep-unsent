@@ -68,3 +68,4 @@ fun injectionBundle(name: String, vararg sources: String) {
 
 injectionBundle("Pin", "**/Coordinates.java", "**/ManualPin.java")
 injectionBundle("Receipt", "**/ManualReceipt.java")
+injectionBundle("Dates", "**/MessageDates.java")

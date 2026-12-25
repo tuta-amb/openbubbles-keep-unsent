@@ -7,9 +7,10 @@ Independent, opt-in Morphe patches for the Android Kotlin app `com.openbubbles.m
 | **Keep incoming unsent messages** | Keeps a received part visible beside the warning-colored unsent caption if the content still exists. Covers text and uses the normal per-part renderer for attachments. Outgoing unsends still behave normally. |
 | **Send a chosen map pin** | Open the location attachment menu and enter decimal coordinates. The pin goes into the draft; it is not sent until you tap Send. Use GPS is still available separately. Does not touch live location or Android's location service. |
 | **Do not send typing indicators** | Stops this installation from publishing typing indicators through the app's outgoing path. Does not change the incoming handler. |
-| **Send read receipts only on request** | Keeps the app's local read state and stock own-device sync path while suppressing participant notifications through its automatic read path. Long-press an eligible direct chat in the chat list for **Send read receipt**. This targets the stock latest-message path, not a chosen bubble. Group and merged chats have no manual action. |
+| **Send read receipts only on request** | Uses the stock per-chat setting (or the global default). When it is off, eligible received messages in direct iMessage chats get a **Send read receipt** button. It sends the stock Read event with the tapped message as its cutoff. Automatic receipts and incoming status still follow stock behavior. |
 | **Hide conversation wallpaper locally** | Uses the stock no-wallpaper backdrop in the transcript. Does not delete wallpaper or modify wallpaper sync. |
 | **Show links without preview cards** | Replaces the rich card with a plain message bubble and tappable URL. Does not change message data or promise to block preview networking. |
+| **Show all known message timestamps** | Tap a message to see the stored sent date, plus separate delivered and read dates when recorded for an outgoing message. No inferred arrival or local read dates. |
 
 The bundle does not change Apple's messaging protocol, settings on another device, or how someone else's client chooses to report status. No app APKs, account data, or signing keys belong in this repo.
 

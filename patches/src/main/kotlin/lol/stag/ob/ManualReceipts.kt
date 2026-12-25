@@ -8,51 +8,67 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
-private const val MARK_READ = "Lcom/localob/messaging/backend/db/Chat\$markRead\$2;"
 private const val RECEIPT_SENDER = "Lcom/localob/messaging/backend/rustpush/ReceiptSender;"
-private const val CHAT_LIST = "Lcom/localob/messaging/app/messaging/ChatListScreenKt;"
+private const val CONVERSATION = "Lcom/localob/messaging/app/messaging/ConversationViewScreenKt;"
+private const val DB_CHAT = "Lcom/localob/messaging/backend/db/Chat;"
 private const val CHAT = "Lcom/localob/messaging/backend/domain/Chat;"
+private const val MESSAGE = "Lcom/localob/messaging/backend/domain/Message;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
-private const val SHAPE = "Landroidx/compose/ui/graphics/Shape;"
 private const val FN0 = "Lkotlin/jvm/functions/Function0;"
-private const val FN2 = "Lkotlin/jvm/functions/Function2;"
+private const val FN3 = "Lkotlin/jvm/functions/Function3;"
 private const val SCOPE = "Lkotlinx/coroutines/CoroutineScope;"
 private const val MANUAL = "Llol/stag/ob/runtime/ManualReceipt;"
 
 @Suppress("unused")
 val manualReceipts = bytecodePatch(
     name = "Send read receipts only on request",
-    description = "Suppresses automatic outgoing read receipts. Long-press an eligible chat for Send read receipt.",
+    description = "When stock receipts are off, adds a send button to each eligible received iMessage. The tapped message sets the read-through cutoff.",
     default = false,
 ) {
     compatibleWith(openBubbles)
     extendWith("manual-receipt.mpe")
     execute {
-        val mark = mutableClassDefBy(MARK_READ).methods.singleOrNull { it.name == "invokeSuspend" }?.implementation
-            ?: throw PatchException("Local mark-read operation not found")
-        val send = mark.oneCall(RECEIPT_SENDER, "sendReadReceipt")
-        val call = mark.instructions[send] as? Instruction35c ?: throw PatchException("Receipt call layout changed")
-        checked(call.opcode == Opcode.INVOKE_VIRTUAL && call.registerCount == 5 && call.registerF == 1,
-            "automatic receipt notifyOthers argument")
-        // Keep the native local/unread and own-device behavior; do not notify other participants.
-        mark.addInstruction(send, BuilderInstruction11n(Opcode.CONST_4, call.registerF, 0))
+        val sender = mutableClassDefBy(RECEIPT_SENDER).methods.singleOrNull { it.name == "sendReadReceipt" }?.implementation
+            ?: throw PatchException("Native receipt sender not found")
+        val from = sender.oneCall(DB_CHAT, "getDbLatestMessage")
+        val to = sender.oneCall("Lcom/localob/messaging/backend/db/Message;", "getGuid") + 1
+        val getLatest = sender.instructions[from] as? Instruction35c ?: throw PatchException("Latest GUID call changed")
+        checked(getLatest.registerCount == 1 && getLatest.registerC == 2 && to - from == 7 &&
+            sender.instructions[from + 1].opcode == Opcode.MOVE_RESULT_OBJECT &&
+            (sender.instructions[from + 1] as? OneRegisterInstruction)?.registerA == 3 &&
+            sender.instructions[to + 1].opcode == Opcode.IF_NEZ, "native receipt cutoff slot")
+        val hook = ImmutableMethodReference(MANUAL, "receiptGuid", listOf(DB_CHAT), "Ljava/lang/String;")
+        sender.replaceInstruction(from, BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, 2, 0, 0, 0, 0, hook))
+        for (i in from + 2..to) sender.replaceInstruction(i, BuilderInstruction10x(Opcode.NOP))
 
-        val chatList = mutableClassDefBy(CHAT_LIST)
-        val menu = chatList.methods.singleOrNull { it.name == "ChatContextMenu--jUOA0U" }
-            ?: throw PatchException("Chat menu not found")
-        val code = menu.implementation ?: throw PatchException("Chat menu missing body")
-        val build = code.oneCall("Lkotlin/collections/CollectionsKt;", "build")
-        val list = code.instructions[build] as? Instruction35c
-            ?: throw PatchException("Unexpected chat menu item list")
-        checked(code.registerCount == 36 && list.registerC == 6 && menu.parameterTypes.first() == CHAT,
-            "menu list, scope, and chat register layout")
-        menu.addInstructions(build, "invoke-static {v6, v3, v5, v1}, $MANUAL->addMenuItem(Ljava/util/List;$FN0$SCOPE$CHAT)V")
-        chatList.addReceiptBridges()
+        val view = mutableClassDefBy(CONVERSATION)
+        val bubble = view.methods.singleOrNull { it.name == "MessageBubble-4u75S8o" }
+            ?: throw PatchException("Message bubble not found")
+        val code = bubble.implementation ?: throw PatchException("Message bubble has no body")
+        val tail = code.oneCall(CONVERSATION, "ThreadSeedReplyCount")
+        val firstUnit = (code.instructions[tail + 1] as? ReferenceInstruction)?.reference as? FieldReference
+        val markerEnd = (code.instructions[tail + 4] as? ReferenceInstruction)?.reference as? MethodReference
+        checked(code.registerCount == 89 && bubble.parameterTypes.take(2) == listOf(CHAT, MESSAGE) &&
+            firstUnit?.definingClass == "Lkotlin/Unit;" && markerEnd?.name == "sourceInformationMarkerEnd",
+            "inline message receipt slot")
+        bubble.addInstructions(tail + 4, """
+            move-object/from16 v0, v71
+            move-object/from16 v1, v72
+            move-object/from16 v3, v43
+            invoke-static {v0, v1, v3, v8}, $MANUAL->compose($CHAT$MESSAGE$SCOPE$COMPOSER)V
+        """)
+        view.addReceiptBridges()
     }
 }
 
@@ -67,27 +83,24 @@ private fun MutableClass.addBridge(name: String, args: List<String>, registerCou
 }
 
 private fun MutableClass.addReceiptBridges() {
-    addBridge("stagReceiptRow", listOf(FN0, FN2, SHAPE, COMPOSER, "I"), 21, """
+    addBridge("stagReceiptButton", listOf(FN0, FN3, COMPOSER), 16, """
         move-object/from16 v0, p0
-        move-object/from16 v1, p1
-        move-object/from16 v2, p2
+        const/4 v1, 0
+        const/4 v2, 0
         const/4 v3, 0
         const/4 v4, 0
         const/4 v5, 0
         const/4 v6, 0
         const/4 v7, 0
         const/4 v8, 0
-        const/4 v9, 0
-        const/4 v10, 0
+        move-object/from16 v9, p1
+        move-object/from16 v10, p2
         const/4 v11, 0
-        move-object/from16 v12, p3
-        const/4 v13, 0
-        const/4 v14, 0
-        const/16 v15, 4088
-        invoke-static/range {v0 .. v15}, Landroidx/compose/material3/MenuKt;->DropdownMenuItem($FN0$FN2${SHAPE}Landroidx/compose/ui/Modifier;$FN2$FN2${FN2}ZLandroidx/compose/material3/MenuItemColors;Landroidx/compose/foundation/layout/Arrangement${'$'}Horizontal;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/interaction/MutableInteractionSource;${COMPOSER}III)V
+        const/16 v12, 510
+        invoke-static/range {v0 .. v12}, Landroidx/compose/material3/ButtonKt;->TextButton(${FN0}Landroidx/compose/ui/Modifier;ZLandroidx/compose/ui/graphics/Shape;Landroidx/compose/material3/ButtonColors;Landroidx/compose/material3/ButtonElevation;Landroidx/compose/foundation/BorderStroke;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/interaction/MutableInteractionSource;$FN3${COMPOSER}II)V
         return-void
     """)
-    addBridge("stagReceiptLabel", listOf(COMPOSER, "I"), 28, """
+    addBridge("stagReceiptLabel", listOf(COMPOSER), 27, """
         const-string v0, "Send read receipt"
         const/4 v1, 0
         const-wide/16 v2, 0

@@ -59,8 +59,46 @@ public final class CaptionSmoke extends Instrumentation {
             throw new UnsupportedOperationException(method.getName());
         });
         Class<?> composables = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt");
-        Object content = composables.getMethod("composableLambdaInstance", int.class, boolean.class, Object.class)
-            .invoke(null, 85017511, true, body);
+        Method wrap = composables.getMethod("composableLambdaInstance", int.class, boolean.class, Object.class);
+        Object captionContent = wrap.invoke(null, 85017511, true, body);
+        Class<?> contactsApi = loader.loadClass("com.localob.messaging.app.messaging.AppContacts");
+        Class<?> contactsKt = loader.loadClass("com.localob.messaging.app.messaging.AppContactsKt");
+        Class<?> stateFlowKt = loader.loadClass("kotlinx.coroutines.flow.StateFlowKt");
+        Object emptyContact = stateFlowKt.getMethod("MutableStateFlow", Object.class).invoke(null, new Object[]{null});
+        Object emptyBook = Proxy.newProxyInstance(loader, new Class<?>[]{contactsApi}, (proxy, method, args) -> {
+            if ("contactFor".equals(method.getName())) return emptyContact;
+            if ("toString".equals(method.getName())) return "synthetic empty address book";
+            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+            if ("equals".equals(method.getName())) return proxy == args[0];
+            throw new UnsupportedOperationException(method.getName());
+        });
+        Class<?> local = loader.loadClass("androidx.compose.runtime.ProvidableCompositionLocal");
+        Class<?> provided = loader.loadClass("androidx.compose.runtime.ProvidedValue");
+        Class<?> localKt = loader.loadClass("androidx.compose.runtime.CompositionLocalKt");
+        Method provides = local.getMethod("provides", Object.class);
+        Object bookValue = provides.invoke(contactsKt.getMethod("getLocalContacts").invoke(null), emptyBook);
+        Class<?> labels = loader.loadClass("com.localob.messaging.app.messaging.TranscriptLabelsKt");
+        java.lang.reflect.Field wallpaperTint = labels.getDeclaredField("LocalTranscriptLabelColor");
+        wallpaperTint.setAccessible(true);
+        Class<?> color = loader.loadClass("androidx.compose.ui.graphics.Color");
+        Object black = color.getMethod("box-impl", long.class).invoke(null, 0xff00000000000000L);
+        Object tintValue = provides.invoke(wallpaperTint.get(null), black);
+        Object values = java.lang.reflect.Array.newInstance(provided, 2);
+        java.lang.reflect.Array.set(values, 0, bookValue);
+        java.lang.reflect.Array.set(values, 1, tintValue);
+        Method provider = localKt.getMethod("CompositionLocalProvider", values.getClass(), function, composer, int.class);
+        Object rootBody = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
+            if ("invoke".equals(method.getName())) {
+                try { provider.invoke(null, values, captionContent, args[0], 0); }
+                catch (Throwable error) { problem.compareAndSet(null, error); }
+                return unit;
+            }
+            if ("toString".equals(method.getName())) return "offline fixture with synthetic composition locals";
+            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+            if ("equals".equals(method.getName())) return proxy == args[0];
+            throw new UnsupportedOperationException(method.getName());
+        });
+        Object content = wrap.invoke(null, 85017512, true, rootBody);
         runOnMainSync(() -> {
             try {
                 FrameLayout surface = new FrameLayout(activity);
