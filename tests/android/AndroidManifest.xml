@@ -7,4 +7,6 @@
         android:targetPackage="com.openbubbles.messaging" />
     <instrumentation android:name="lol.stag.ob.smoke.DataSmoke"
         android:targetPackage="com.openbubbles.messaging" />
+    <instrumentation android:name="lol.stag.ob.smoke.SettingsSmoke"
+        android:targetPackage="com.openbubbles.messaging" />
 </manifest>

@@ -53,4 +53,11 @@ if run_fixture DataSmoke OB_DATA_OK data-test.txt; then
 else
   printf '%s\n' 'Offline date and receipt cutoff tests did not pass.' >&2
 fi
-(( pin_pass && caption_pass && data_pass ))
+settings_pass=0
+if run_fixture SettingsSmoke OB_SETTINGS_OK settings-test.txt; then
+  settings_pass=1
+  printf '%s\n' 'Offline settings tests passed: stock typing gate, default and chat overrides, scoped merged routing, wallpaper and link choices, and four rendered native rows.'
+else
+  printf '%s\n' 'Offline settings tests did not pass.' >&2
+fi
+(( pin_pass && caption_pass && data_pass && settings_pass ))
