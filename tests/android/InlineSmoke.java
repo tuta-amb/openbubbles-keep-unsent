@@ -216,7 +216,25 @@ public final class InlineSmoke extends Instrumentation {
         });
         if (problem.get() != null) throw new AssertionError(problem.get());
         expect(chosen.get(), "celebrate/SHAKE");
-        SystemClock.sleep(600);
+        // Drop the selection highlight, which hides the tint that marks the affected words.
+        runOnMainSync(() -> {
+            try {
+                Object input = stateClass.getMethod("getFieldState").invoke(holder.get());
+                loader.loadClass("androidx.compose.foundation.text.input.TextFieldStateKt")
+                    .getMethod("setTextAndPlaceCursorAtEnd", input.getClass(), String.class)
+                    .invoke(null, input, "celebrate");
+            } catch (Throwable error) { problem.set(error); }
+        });
+        SystemClock.sleep(3500);
+        if (problem.get() != null) throw new AssertionError(problem.get());
+        Bitmap marked = getUiAutomation().takeScreenshot();
+        int tinted = 0;
+        for (int y = origin[1]; y < origin[1] + surface.get().getHeight(); y += 2)
+            for (int x = origin[0]; x < marked.getWidth(); x += 2) {
+                int pixel = marked.getPixel(x, y);
+                if (Color.blue(pixel) - Color.red(pixel) > 45 && Color.green(pixel) > 160) tinted++;
+            }
+        require(tinted > 100, "effect range was not tinted: " + tinted);
         return dialog + "," + screen();
     }
 
