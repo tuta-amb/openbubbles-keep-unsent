@@ -8,6 +8,7 @@ import com.localob.messaging.app.messaging.ConversationViewScreenKt;
 import com.localob.messaging.backend.db.Chat;
 import com.localob.messaging.backend.db.Handle;
 import com.localob.messaging.backend.domain.Message;
+import com.localob.messaging.backend.domain.MergedChat;
 import com.localob.messaging.backend.prefs.SetupPrefs;
 import com.localob.messaging.backend.rustpush.ReceiptSender;
 import com.localob.messaging.backend.rustpush.RustSession;
@@ -52,8 +53,8 @@ public final class ManualReceipt {
     public static void compose(com.localob.messaging.backend.domain.Chat chat, Message message,
                                CoroutineScope scope, Composer composer) {
         composer.startReplaceGroup(1993143046);
-        if (chat instanceof Chat && Boolean.FALSE.equals(message.isFromMe())) {
-            Chat realChat = (Chat) chat;
+        Chat realChat = resolveChat(chat, message);
+        if (realChat != null && Boolean.FALSE.equals(message.isFromMe())) {
             // Watch both native settings; confirm the same precedence again before sending.
             Boolean chatSetting = SnapshotStateKt.collectAsState(realChat.getReadReceiptsFlow(),
                 EmptyCoroutineContext.INSTANCE, composer, 0, 0).getValue();
@@ -73,6 +74,15 @@ public final class ManualReceipt {
             composer.endReplaceGroup();
         }
         composer.endReplaceGroup();
+    }
+
+    private static Chat resolveChat(com.localob.messaging.backend.domain.Chat displayed, Message message) {
+        if (displayed instanceof Chat) return (Chat) displayed;
+        // In a merged view, resolve from the displayed record, not the currently selected send route.
+        if (!(displayed instanceof MergedChat) || !(message instanceof com.localob.messaging.backend.db.Message)) return null;
+        Chat source = ((com.localob.messaging.backend.db.Message) message).getChat().getTarget();
+        if (source == null || source.getGuid() == null || !((MergedChat) displayed).getGuids().contains(source.getGuid())) return null;
+        return source;
     }
 
     private static Target verifiedTarget(Chat chat, Message message) {

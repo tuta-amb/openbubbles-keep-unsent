@@ -22,7 +22,7 @@ The bundle does not change Apple's messaging protocol, settings on another devic
 
 ### No Morphe Manager on your phone?
 
-[Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/blob/main/docs/documentation.md) can patch on a computer. Transfer the resulting APK to your phone for installation. On Linux, the local script downloads and verifies the pinned inputs, applies all six patches, and prompts you to sign with your own existing keystore. It doesn't upload or install the APK. You'll need JDK 21, Android SDK Build-Tools 36.0.0, and the usual `curl`, `jq`, `zipinfo`, and `unzip` utilities.
+[Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/blob/main/docs/documentation.md) can patch on a computer. Transfer the resulting APK to your phone for installation. On Linux, the local script downloads and verifies the pinned inputs, applies all seven patches, and prompts you to sign with your own existing keystore. It doesn't upload or install the APK. You'll need JDK 21, Android SDK Build-Tools 36.0.0, and the usual `curl`, `jq`, `zipinfo`, and `unzip` utilities.
 
 For a first build, make a signing key on your own device and back it up privately. `keytool` prompts for passwords; don't type them into a chat or save them in this repository:
 
