@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Build patch bundle
-        run: ./gradlew --no-daemon :patches:buildAndroid
+        run: bash ./gradlew --no-daemon :patches:buildAndroid
       - name: Upload Morphe bundle only
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -42,7 +42,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Build patch bundle
-        run: ./gradlew --no-daemon :patches:buildAndroid
+        run: bash ./gradlew --no-daemon :patches:buildAndroid
       - name: Validate archive, apply patches, and verify signed arm64 output
         shell: bash
         run: |
@@ -53,7 +53,7 @@ jobs:
           sdkmanager 'build-tools;36.0.0'
           export APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           export AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
-          scripts/verify-fixture.sh "${bundle[0]}" "$scratch"
+          bash scripts/verify-fixture.sh "${bundle[0]}" "$scratch"
       - name: Allow accelerated x86_64 emulator on the ephemeral runner
         run: sudo chmod 0666 /dev/kvm
       - name: Offline launch smoke on API 35 (Google APIs, ARM64 translation)
@@ -64,7 +64,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          script: scripts/emulator-smoke.sh "$OB_SCRATCH/patched.apk" "$OB_SCRATCH"
+          script: bash scripts/emulator-smoke.sh "$OB_SCRATCH/patched.apk" "$OB_SCRATCH"
       - name: Remove test APKs, screen capture and temporary signing files
         if: always() && env.OB_SCRATCH != ''
         run: rm -rf -- "$OB_SCRATCH"
