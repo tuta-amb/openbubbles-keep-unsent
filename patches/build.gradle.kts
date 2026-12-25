@@ -28,37 +28,43 @@ dependencies {
 val injection = rootProject.layout.projectDirectory.dir("injection")
 val compileHostStubs by tasks.registering(JavaCompile::class) {
     source(injection.dir("stubs"))
-    classpath = files()
+    classpath = pinCompile
     options.release.set(8)
     destinationDirectory.set(layout.buildDirectory.dir("injection/stubs"))
 }
-val compilePinHelper by tasks.registering(JavaCompile::class) {
-    source(injection.dir("src"))
-    classpath = pinCompile + files(compileHostStubs)
-    options.release.set(8)
-    destinationDirectory.set(layout.buildDirectory.dir("injection/classes"))
-}
-val pinHelperJar by tasks.registering(Jar::class) {
-    from(compilePinHelper)
-    archiveFileName.set("pin-helper.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("injection"))
-}
-val pinDexDir = layout.buildDirectory.dir("injection/dex")
-val dexPinHelper by tasks.registering(JavaExec::class) {
-    dependsOn(pinHelperJar)
-    classpath = dexCompiler
-    mainClass.set("com.android.tools.r8.D8")
-    inputs.file(pinHelperJar.flatMap { it.archiveFile })
-    inputs.files(pinCompile, compileHostStubs)
-    outputs.dir(pinDexDir)
-    doFirst {
-        pinDexDir.get().asFile.mkdirs()
-        args("--min-api", "28", "--output", pinDexDir.get().asFile.absolutePath)
-        pinCompile.forEach { args("--classpath", it.absolutePath) }
-        args(pinHelperJar.get().archiveFile.get().asFile.absolutePath)
+fun injectionBundle(name: String, vararg sources: String) {
+    val helper = tasks.register<JavaCompile>("compile${name}Helper") {
+        source(injection.dir("src"))
+        include(*sources)
+        classpath = pinCompile + files(compileHostStubs)
+        options.release.set(8)
+        destinationDirectory.set(layout.buildDirectory.dir("injection/$name/classes"))
+    }
+    val jar = tasks.register<Jar>("jar${name}Helper") {
+        from(helper)
+        archiveFileName.set("helper.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("injection/$name"))
+    }
+    val dexDir = layout.buildDirectory.dir("injection/$name/dex")
+    val dex = tasks.register<JavaExec>("dex${name}Helper") {
+        dependsOn(jar)
+        classpath = dexCompiler
+        mainClass.set("com.android.tools.r8.D8")
+        inputs.file(jar.flatMap { it.archiveFile })
+        inputs.files(pinCompile, compileHostStubs)
+        outputs.dir(dexDir)
+        doFirst {
+            dexDir.get().asFile.mkdirs()
+            args("--min-api", "28", "--output", dexDir.get().asFile.absolutePath)
+            pinCompile.forEach { args("--classpath", it.absolutePath) }
+            args(jar.get().archiveFile.get().asFile.absolutePath)
+        }
+    }
+    tasks.processResources {
+        dependsOn(dex)
+        from(dexDir.map { it.file("classes.dex") }) { rename { "manual-${name.lowercase()}.mpe" } }
     }
 }
-tasks.processResources {
-    dependsOn(dexPinHelper)
-    from(pinDexDir.map { it.file("classes.dex") }) { rename { "manual-pin.mpe" } }
-}
+
+injectionBundle("Pin", "**/Coordinates.java", "**/ManualPin.java")
+injectionBundle("Receipt", "**/ManualReceipt.java")
