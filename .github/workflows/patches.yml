@@ -50,7 +50,12 @@ jobs:
           echo "OB_SCRATCH=$scratch" >> "$GITHUB_ENV"
           bundle=(patches/build/libs/*.mpp)
           [[ ${#bundle[@]} -eq 1 && -f ${bundle[0]} ]]
-          sdkmanager 'build-tools;36.0.0'
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          echo "$sdk" >> "$GITHUB_PATH"
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$sdk/sdkmanager" 'build-tools;36.0.0'
+          fi
           export APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           export AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
           bash scripts/verify-fixture.sh "${bundle[0]}" "$scratch"
