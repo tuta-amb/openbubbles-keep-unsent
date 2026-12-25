@@ -154,7 +154,7 @@ public final class ThreadSmoke extends Instrumentation {
                     for (java.lang.reflect.Constructor<?> c : types[i].getConstructors())
                         if (c.getParameterTypes().length == 8)
                             values[i] = c.newInstance(pressed, 0, ((long) Float.floatToIntBits(48f) << 32) | Float.floatToIntBits(600f),
-                                ((long) Float.floatToIntBits(400f) << 32) | Float.floatToIntBits(100f),
+                                (400L << 32) | 120L,
                                 false, new ArrayList<>(), false, null);
                 } else if (name.equals(APP + "backend.domain.Chat")) values[i] = chat;
                 else if (name.equals("androidx.compose.runtime.Composer")) values[i] = null;
