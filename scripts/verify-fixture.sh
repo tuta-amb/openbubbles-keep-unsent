@@ -36,7 +36,7 @@ for split in splits/*.apk; do
   verified=$("$APKSIGNER" verify --print-certs "$split")
   grep -Fxq 'Signer #1 certificate SHA-256 digest: 54336b2f36f9edc8b9027415f75ad07b06054d9b4ac9fe6167532c1286901da2' <<< "$verified"
 done
-names=('Keep incoming unsent messages' 'Send a chosen map pin' 'Do not send typing indicators' 'Send read receipts only on request')
+names=('Keep incoming unsent messages' 'Send a chosen map pin' 'Do not send typing indicators' 'Send read receipts only on request' 'Hide conversation wallpaper locally' 'Show links without preview cards')
 patch_flags=()
 for name in "${names[@]}"; do patch_flags+=(--enable="$name"); done
 java -Xmx3g -jar morphe.jar patch --exclusive --validate --patches="$bundle" \
