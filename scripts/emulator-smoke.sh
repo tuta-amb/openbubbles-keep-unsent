@@ -26,9 +26,24 @@ if grep -Fq "$app" "$2/crashes.txt"; then
 fi
 printf '%s\n' 'Offline launch passed: arm64 support, install, foreground app, no app crash during observation.'
 adb install --no-streaming "$2/test.apk"
-timeout 80s adb shell am instrument -w -r lol.stag.ob.smoke/.PinSmoke | tee "$2/ui-test.txt"
-grep -Fxq 'INSTRUMENTATION_RESULT: OB_PIN_OK=true' < <(tr -d '\r' < "$2/ui-test.txt")
-printf '%s\n' 'Offline pin test passed: invalid coordinates rejected, valid pin in local draft, GPS callback separate.'
-timeout 80s adb shell am instrument -w -r lol.stag.ob.smoke/.CaptionSmoke | tee "$2/caption-test.txt"
-grep -Fxq 'INSTRUMENTATION_RESULT: OB_CAPTION_OK=true' < <(tr -d '\r' < "$2/caption-test.txt")
-printf '%s\n' 'Offline caption test passed: stock warning composable rendered red text with synthetic data.'
+run_fixture() {
+  local class=$1 marker=$2 log=$3
+  timeout 80s adb shell am instrument -w -r "lol.stag.ob.smoke/.$class" | tee "$test_dir/$log" &&
+    grep -Fxq "INSTRUMENTATION_RESULT: $marker=true" < <(tr -d '\r' < "$test_dir/$log")
+}
+test_dir=$2
+pin_pass=0
+caption_pass=0
+if run_fixture PinSmoke OB_PIN_OK ui-test.txt; then
+  pin_pass=1
+  printf '%s\n' 'Offline pin test passed: invalid coordinates rejected, valid pin in local draft, GPS callback separate.'
+else
+  printf '%s\n' 'Offline pin test did not pass.' >&2
+fi
+if run_fixture CaptionSmoke OB_CAPTION_OK caption-test.txt; then
+  caption_pass=1
+  printf '%s\n' 'Offline caption test passed: stock warning composable rendered red text with synthetic data.'
+else
+  printf '%s\n' 'Offline caption test did not pass.' >&2
+fi
+(( pin_pass && caption_pass ))
