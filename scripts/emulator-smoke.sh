@@ -35,7 +35,8 @@ printf '%s\n' 'Offline launch passed: arm64 support, install, foreground app, no
 adb install --no-streaming "$2/test.apk"
 run_fixture() {
   local class=$1 marker=$2 log=$3
-  timeout 80s adb shell am instrument -w -r "lol.stag.ob.smoke/.$class" | tee "$test_dir/$log" &&
+  shift 3
+  timeout 80s adb shell am instrument -w -r "$@" "lol.stag.ob.smoke/.$class" | tee "$test_dir/$log" &&
     grep -Fxq "INSTRUMENTATION_RESULT: $marker=true" < <(tr -d '\r' < "$test_dir/$log")
 }
 test_dir=$2
@@ -88,4 +89,12 @@ if run_fixture DownloadSmoke OB_DOWNLOAD_OK download-test.txt; then
 else
   printf '%s\n' 'Offline download tests did not pass.' >&2
 fi
-(( pin_pass && caption_pass && data_pass && settings_pass && emoji_pass && inline_pass && download_pass ))
+thread_pass=0
+if run_fixture ThreadSmoke OB_THREAD_OK thread-test.txt -e screen thread &&
+   run_fixture ThreadSmoke OB_THREAD_OK menu-test.txt -e screen menu; then
+  thread_pass=1
+  printf '%s\n' 'Offline reply thread and long-press menu tests passed: both real composables rendered over a synthetic thread with manual receipts on.'
+else
+  printf '%s\n' 'Offline reply thread or long-press menu test did not pass.' >&2
+fi
+(( thread_pass && pin_pass && caption_pass && data_pass && settings_pass && emoji_pass && inline_pass && download_pass ))
