@@ -43,7 +43,7 @@ pin_pass=0
 caption_pass=0
 if run_fixture PinSmoke OB_PIN_OK ui-test.txt; then
   pin_pass=1
-  printf '%s\n' 'Offline pin test passed: invalid coordinates rejected, valid pin in local draft, GPS callback separate.'
+  printf '%s\n' 'Offline pin test passed: invalid coordinates rejected, valid pin in local draft under the stock location file name, GPS callback separate.'
 else
   printf '%s\n' 'Offline pin test did not pass.' >&2
 fi

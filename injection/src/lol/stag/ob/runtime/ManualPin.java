@@ -53,7 +53,8 @@ public final class ManualPin {
             if (latitude == null || longitude == null) return;
             File file = null;
             try {
-                file = File.createTempFile("temp-pin-", ".vcf", context.getCacheDir());
+                // The receiving side tells a location from a contact card by this file name ending.
+                file = File.createTempFile("temp-pin-", "-CL.loc.vcf", context.getCacheDir());
                 try (FileOutputStream out = new FileOutputStream(file)) {
                     out.write(AppleLocation.INSTANCE.toVcf(latitude, longitude).getBytes(StandardCharsets.UTF_8));
                 }

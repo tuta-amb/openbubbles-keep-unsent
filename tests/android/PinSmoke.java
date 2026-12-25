@@ -90,6 +90,13 @@ public final class PinSmoke extends Instrumentation {
         String vcf = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
         require(vcf.contains("BEGIN:VCARD") && vcf.contains("40.25") && vcf.contains("-73.25"),
             "the stock vCard writer did not preserve the entered coordinates");
+        // Compare with the name stock gives a GPS send; recipients read anything else as a contact card.
+        Class<?> apple = loader.loadClass("com.localob.messaging.app.messaging.AppleLocation");
+        String suffix = (String) apple.getMethod("fileNameFor", String.class)
+            .invoke(apple.getField("INSTANCE").get(null), "");
+        require("-CL.loc.vcf".equals(suffix), "stock location file name changed: " + suffix);
+        String name = (String) draft.getClass().getMethod("getFileName").invoke(draft);
+        require(name.endsWith(suffix) && path.endsWith(suffix), "pin would arrive as a contact card: " + name);
         Files.deleteIfExists(Paths.get(path));
 
         done.set(false);
