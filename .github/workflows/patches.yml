@@ -1,0 +1,70 @@
+name: Build and verify patches
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build patch bundle
+        run: ./gradlew --no-daemon :patches:buildAndroid
+      - name: Upload Morphe bundle only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: openbubbles-patches
+          path: patches/build/libs/*.mpp
+          if-no-files-found: error
+  verify:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build patch bundle
+        run: ./gradlew --no-daemon :patches:buildAndroid
+      - name: Validate archive, apply patches, and verify signed arm64 output
+        shell: bash
+        run: |
+          scratch=$(mktemp -d "$RUNNER_TEMP/openbubbles-XXXXXX")
+          echo "OB_SCRATCH=$scratch" >> "$GITHUB_ENV"
+          bundle=(patches/build/libs/*.mpp)
+          [[ ${#bundle[@]} -eq 1 && -f ${bundle[0]} ]]
+          sdkmanager 'build-tools;36.0.0'
+          export APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          export AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          scripts/verify-fixture.sh "${bundle[0]}" "$scratch"
+      - name: Allow accelerated x86_64 emulator on the ephemeral runner
+        run: sudo chmod 0666 /dev/kvm
+      - name: Offline launch smoke on API 35 (Google APIs, ARM64 translation)
+        uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          script: scripts/emulator-smoke.sh "$OB_SCRATCH/patched.apk" "$OB_SCRATCH"
+      - name: Remove test APKs, screen capture and temporary signing files
+        if: always() && env.OB_SCRATCH != ''
+        run: rm -rf -- "$OB_SCRATCH"
