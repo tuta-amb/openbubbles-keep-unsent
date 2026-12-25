@@ -98,6 +98,11 @@ private fun MutableClass.installSearchBridges() {
         const/4 v5, 0
         invoke-static {v2, v3, v4, v5}, Landroidx/compose/foundation/layout/SizeKt;->fillMaxWidth${'$'}default(Landroidx/compose/ui/Modifier;FILjava/lang/Object;)Landroidx/compose/ui/Modifier;
         move-result-object v2
+        # Keep the outline and its floating label clear of the sheet edges: 14dp sides, 6dp ends.
+        const/high16 v3, 0x41600000
+        const/high16 v4, 0x40c00000
+        invoke-static {v2, v3, v4}, Landroidx/compose/foundation/layout/PaddingKt;->padding-VpY3zN4(Landroidx/compose/ui/Modifier;FF)Landroidx/compose/ui/Modifier;
+        move-result-object v2
         const/4 v3, 0
         const/4 v4, 0
         const/4 v5, 0
