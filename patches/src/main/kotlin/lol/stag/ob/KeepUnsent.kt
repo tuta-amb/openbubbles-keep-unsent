@@ -80,11 +80,18 @@ val keepUnsent = bytecodePatch(
         val senderFlag = style.instructions.first() as? TwoRegisterInstruction
         checked(senderFlag?.opcode == Opcode.MOVE_FROM16 && senderFlag.registerA == 0 &&
             senderFlag.registerB == 30, "caption sender flag")
+        val override = style.oneCall("Lcom/localob/messaging/app/messaging/TranscriptLabelsKt;", "transcriptLabelColor-Iv8Zu3U")
+        val finalColorReg = (style.instructions[override + 1] as? OneRegisterInstruction)?.registerA
+            ?: throw PatchException("Expected wallpaper-adjusted color result")
+        checked(override == outline + 2 && finalColorReg == 6 &&
+            style.instructions[override + 1].opcode == Opcode.MOVE_RESULT_WIDE, "warning tint output")
         val stockColor = style.newLabelForIndex(outline)
-        val useColor = style.newLabelForIndex(outline + 2)
+        // The transcript composition local can fully replace even a supplied color when wallpaper
+        // is set. Use the error color directly for incoming captions on either backdrop.
+        val useColor = style.newLabelForIndex(override + 2)
         style.addInstruction(outline, BuilderInstruction21t(Opcode.IF_NEZ, 0, stockColor))
         style.addInstruction(outline + 1, BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 1, 5, 0, 0, 0, 0, errorColor))
-        style.addInstruction(outline + 2, BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, colorReg))
+        style.addInstruction(outline + 2, BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, finalColorReg))
         style.addInstruction(outline + 3, BuilderInstruction20t(Opcode.GOTO_16, useColor))
     }
 }
