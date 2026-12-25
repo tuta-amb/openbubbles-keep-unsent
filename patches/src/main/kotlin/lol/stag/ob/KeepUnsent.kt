@@ -8,6 +8,7 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22b
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction20t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction12x
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -86,12 +87,16 @@ val keepUnsent = bytecodePatch(
         checked(override == outline + 2 && finalColorReg == 6 &&
             style.instructions[override + 1].opcode == Opcode.MOVE_RESULT_WIDE, "warning tint output")
         val stockColor = style.newLabelForIndex(outline)
-        // The transcript composition local can fully replace even a supplied color when wallpaper
-        // is set. Use the error color directly for incoming captions on either backdrop.
         val useColor = style.newLabelForIndex(override + 2)
+        // Do not skip the stock label-color composable: it owns groups in the parent composition.
+        // Save the selected color across its call, then force it only for incoming captions.
+        style.addInstruction(override + 2, BuilderInstruction21t(Opcode.IF_NEZ, 0, useColor))
+        style.addInstruction(override + 3, BuilderInstruction12x(Opcode.MOVE_WIDE, finalColorReg, 10))
+        style.addInstruction(override, BuilderInstruction12x(Opcode.MOVE_WIDE, 10, colorReg))
+        val saveColor = style.newLabelForIndex(override)
         style.addInstruction(outline, BuilderInstruction21t(Opcode.IF_NEZ, 0, stockColor))
         style.addInstruction(outline + 1, BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 1, 5, 0, 0, 0, 0, errorColor))
-        style.addInstruction(outline + 2, BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, finalColorReg))
-        style.addInstruction(outline + 3, BuilderInstruction20t(Opcode.GOTO_16, useColor))
+        style.addInstruction(outline + 2, BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, colorReg))
+        style.addInstruction(outline + 3, BuilderInstruction20t(Opcode.GOTO_16, saveColor))
     }
 }

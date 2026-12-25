@@ -47,7 +47,7 @@ public final class CaptionSmoke extends Instrumentation {
         Method caption = view.getDeclaredMethod("UnsentPartCaption", boolean.class, String.class, composer, int.class);
         caption.setAccessible(true);
         AtomicReference<Throwable> problem = new AtomicReference<>();
-        Object content = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
+        Object body = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
             if ("invoke".equals(method.getName())) {
                 try { caption.invoke(null, false, null, args[0], 0); }
                 catch (Throwable error) { problem.set(error); }
@@ -58,6 +58,9 @@ public final class CaptionSmoke extends Instrumentation {
             if ("equals".equals(method.getName())) return proxy == args[0];
             throw new UnsupportedOperationException(method.getName());
         });
+        Class<?> composables = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt");
+        Object content = composables.getMethod("composableLambdaInstance", int.class, boolean.class, Object.class)
+            .invoke(null, 85017511, true, body);
         runOnMainSync(() -> {
             try {
                 FrameLayout surface = new FrameLayout(activity);
