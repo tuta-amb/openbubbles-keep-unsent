@@ -18,7 +18,7 @@ public final class DataSmoke extends Instrumentation {
             ClassLoader loader = getTargetContext().getClassLoader();
             checkDates(loader);
             checkCutoff(loader);
-            checkThreadPage(loader);
+            checkThreadPage(loader, getTargetContext().getCacheDir());
             result.putString("OB_DATA_OK", "true");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
@@ -71,7 +71,11 @@ public final class DataSmoke extends Instrumentation {
     }
 
     /** Loads the patched thread query and reads the page size out of the flow it builds. */
-    private static void checkThreadPage(ClassLoader loader) throws Exception {
+    private static void checkThreadPage(ClassLoader loader, java.io.File cache) throws Exception {
+        // Instrumentation runs without the app's database, so open an empty throwaway one.
+        Class<?> database = loader.loadClass("com.localob.messaging.backend.db.Database");
+        database.getMethod("initForTesting", java.io.File.class)
+            .invoke(database.getField("INSTANCE").get(null), new java.io.File(cache, "thread-page-test"));
         Class<?> chat = Class.forName("com.localob.messaging.backend.db.Chat", true, loader);
         Object flow = chat.getMethod("threadMessages", String.class, java.util.List.class)
             .invoke(chat.getConstructor().newInstance(), "offline-thread", new java.util.ArrayList<>());
