@@ -19,6 +19,20 @@ The bundle does not change Apple's messaging protocol, settings on another devic
 2. Use the matching stock build and add the `.mpp` in Morphe. Select the patches you want. The test input was a signed APKPure ARM64 split archive. The reported Play variant has a different minimum SDK; matching the name and build number alone does not prove identical DEX. Don't force a failed patch or mix in other splits.
 3. Before changing your installed app, read [install and test considerations](docs/considerations.md). A differently signed APK generally cannot update the store build in place. Don't uninstall the original until you've checked your backup and know how you will restore or reactivate.
 
+### No Morphe Manager on your phone?
+
+[Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/blob/main/docs/documentation.md) can patch on a computer. Transfer the resulting APK to your phone for installation. On Linux, the local script downloads and verifies the pinned inputs, applies all six patches, and prompts you to sign with your own existing keystore. It doesn't upload or install the APK. You'll need JDK 21, Android SDK Build-Tools 36.0.0, and the usual `curl`, `jq`, `zipinfo`, and `unzip` utilities.
+
+For a first build, make a signing key on your own device and back it up privately. `keytool` prompts for passwords; don't type them into a chat or save them in this repository:
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore openbubbles-local.p12 \
+  -alias OpenBubbles -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Local OpenBubbles'
+bash scripts/patch-local.sh /path/to/patches-0.1.0.mpp openbubbles-local.p12 OpenBubbles-patched.apk
+```
+
+For later builds, skip key generation and use the same keystore, alias and application ID. Android still won't update over the differently signed stock app. The script prints the output certificate fingerprint so you can compare future builds.
+
 ## Slop disclaimer
 
 This is AI-generated slop written at the account owner's request. Read the patch source before trusting it with your messages. The pinned ARM64 archive was patched and the output signature verified. That is not proof of live iMessage behavior, complete attachment recovery, or safe migration from your install. See [the test checklist](docs/considerations.md) for the difference between patch application, emulator launch, and live message testing.
