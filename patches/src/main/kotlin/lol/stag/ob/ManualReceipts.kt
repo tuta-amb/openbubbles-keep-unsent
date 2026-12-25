@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
@@ -22,6 +23,7 @@ private const val CHAT = "Lcom/localob/messaging/backend/domain/Chat;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val FN0 = "Lkotlin/jvm/functions/Function0;"
 private const val TARGET = "Lcom/localob/messaging/app/messaging/ReactionTarget;"
+private const val MENU_ITEM = "Lcom/localob/messaging/app/messaging/MessageActionItem;"
 private const val MODES = "Llol/stag/ob/runtime/ReceiptModes;"
 private const val EVENT = "Lcom/localob/messaging/backend/rust/MessageInst;"
 private const val MANUAL = "Llol/stag/ob/runtime/ManualReceipt;"
@@ -91,6 +93,8 @@ val manualReceipts = bytecodePatch(
         checked(menu.registerCount == 63 && overlay.parameterTypes.size == 10 && overlay.parameterTypes[6] == CHAT &&
             result?.opcode == Opcode.MOVE_RESULT_OBJECT && result.registerA < 16 && composer != null,
             "long-press action list")
+        // The stock menu item is package-private; the injected menu entries construct it from outside.
+        mutableClassDefBy(MENU_ITEM).let { it.setAccessFlags(it.accessFlags or AccessFlags.PUBLIC.value) }
         overlay.addInstructions(items + 2, """
             invoke-static {v${result!!.registerA}, v$composer}, $MANUAL->menu(Ljava/util/List;$COMPOSER)Ljava/util/List;
             move-result-object v${result.registerA}

@@ -15,4 +15,6 @@
         android:targetPackage="com.openbubbles.messaging.patched" />
     <instrumentation android:name="lol.stag.ob.smoke.DownloadSmoke"
         android:targetPackage="com.openbubbles.messaging.patched" />
+    <instrumentation android:name="lol.stag.ob.smoke.ThreadSmoke"
+        android:targetPackage="com.openbubbles.messaging.patched" />
 </manifest>

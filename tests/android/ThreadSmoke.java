@@ -1,0 +1,227 @@
+package lol.stag.ob.smoke;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.FrameLayout;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Composes the real reply thread overlay over a synthetic thread and photographs the screen. */
+public final class ThreadSmoke extends Instrumentation {
+    private static final String APP = "com.localob.messaging.";
+    private ClassLoader loader;
+    private Bundle args;
+
+    @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); args = arguments; start(); }
+
+    @Override public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            run(result);
+            result.putString("OB_THREAD_OK", "true");
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable failure) {
+            result.putString("stream", android.util.Log.getStackTraceString(failure));
+            finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private Object value(Class<?> type) {
+        if (type == boolean.class || type == Boolean.class) return false;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0f;
+        if (type == double.class) return 0d;
+        if (type == String.class) return "";
+        if (type == java.util.List.class) return new ArrayList<>();
+        if (type == java.util.Set.class) return Collections.emptySet();
+        if (type == java.util.Map.class) return new HashMap<>();
+        if (type.getName().startsWith("kotlinx.coroutines.flow.") && type.getName().endsWith("StateFlow")) {
+            try {
+                return loader.loadClass("kotlinx.coroutines.flow.StateFlowKt")
+                    .getMethod("MutableStateFlow", Object.class).invoke(null, new Object[]{null});
+            } catch (Exception error) { throw new AssertionError(error); }
+        }
+        if (type.isInterface()) return stub(type);
+        return null;
+    }
+
+    /** Answers every call on an interface with an empty value. */
+    private Object stub(Class<?> type) {
+        return Proxy.newProxyInstance(loader, new Class<?>[]{type}, (proxy, method, a) -> {
+            if ("equals".equals(method.getName())) return proxy == a[0];
+            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+            if ("toString".equals(method.getName())) return "stub " + type.getName();
+            if ("invoke".equals(method.getName())) return loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+            return value(method.getReturnType());
+        });
+    }
+
+    private Object set(Object target, String name, Class<?> type, Object value) throws Exception {
+        target.getClass().getMethod(name, type).invoke(target, value);
+        return target;
+    }
+
+    private void run(Bundle result) throws Exception {
+        Context target = getTargetContext();
+        Intent intent = target.getPackageManager().getLaunchIntentForPackage(target.getPackageName());
+        Activity activity = startActivitySync(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        loader = activity.getClassLoader();
+        SystemClock.sleep(2000);
+        Class<?> database = loader.loadClass(APP + "backend.db.Database");
+        Object db = database.getField("INSTANCE").get(null);
+        database.getMethod("initForTesting", java.io.File.class)
+            .invoke(db, new java.io.File(target.getCacheDir(), "thread-overlay-" + SystemClock.elapsedRealtime()));
+        Object chats = database.getMethod("getChats").invoke(db);
+        Object messages = database.getMethod("getMessages").invoke(db);
+        Object handles = database.getMethod("getHandles").invoke(db);
+        Method put = chats.getClass().getMethod("put", Object.class);
+
+        Object handle = loader.loadClass(APP + "backend.db.Handle").getConstructor().newInstance();
+        set(handle, "setAddress", String.class, "+15550001111");
+        set(handle, "setService", String.class, "iMessage");
+        set(handle, "setUniqueAddressAndService", String.class, "+15550001111/iMessage");
+        put.invoke(handles, handle);
+        Class<?> chatClass = loader.loadClass(APP + "backend.db.Chat");
+        Object chat = chatClass.getConstructor().newInstance();
+        set(chat, "setGuid", String.class, "iMessage;-;+15550001111");
+        set(chat, "setChatIdentifier", String.class, "+15550001111");
+        put.invoke(chats, chat);
+        Object members = chatClass.getMethod("getHandles").invoke(chat);
+        members.getClass().getMethod("add", Object.class).invoke(members, handle);
+        put.invoke(chats, chat);
+
+        target.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE).edit().putInt("receipt_mode", 1).commit();
+        String root = "9A500C88-F40D-452E-B320-A96D33199800";
+        Class<?> messageClass = loader.loadClass(APP + "backend.db.Message");
+        String[] texts = {"Thread root message", "First reply in the thread", "Second reply in the thread"};
+        for (int i = 0; i < texts.length; i++) {
+            Object message = messageClass.getConstructor().newInstance();
+            set(message, "setGuid", String.class, i == 0 ? root : "9A500C88-F40D-452E-B320-A96D3319980" + i);
+            set(message, "setText", String.class, texts[i]);
+            set(message, "setDateCreated", Date.class, new Date(1735000000000L + i * 60000L));
+            set(message, "setFromMe", Boolean.class, i == 1);
+            if (i > 0) set(message, "setThreadOriginatorGuid", String.class, root);
+            Object relation = messageClass.getMethod("getChat").invoke(message);
+            relation.getClass().getMethod("setTarget", Object.class).invoke(relation, chat);
+            put.invoke(messages, message);
+        }
+
+        Class<?> composeView = loader.loadClass("androidx.compose.ui.platform.ComposeView");
+        Class<?> composer = loader.loadClass("androidx.compose.runtime.Composer");
+        Class<?> function2 = loader.loadClass("kotlin.jvm.functions.Function2");
+        Class<?> view = loader.loadClass(APP + "app.messaging.ConversationViewScreenKt");
+        Object unit = loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        Method overlay = null;
+        for (Method method : view.getDeclaredMethods()) if (method.getName().equals("ThreadOverlay")) overlay = method;
+        overlay.setAccessible(true);
+        Class<?>[] types = overlay.getParameterTypes();
+        Object[] values = new Object[types.length];
+        for (int i = 0; i < types.length; i++) {
+            String name = types[i].getName();
+            if (i == 0) values[i] = chat;
+            else if (name.equals("java.lang.String")) values[i] = root;
+            else if (name.equals("androidx.compose.ui.Modifier")) values[i] = types[i].getField("Companion").get(null);
+            else if (name.equals("androidx.compose.runtime.Composer")) values[i] = null;
+            else if (name.equals("kotlin.Pair")) values[i] = null;
+            else values[i] = value(types[i]);
+        }
+        if ("menu".equals(args.getString("screen"))) {
+            for (Method method : view.getDeclaredMethods()) if (method.getName().equals("ReactionOverlay")) overlay = method;
+            overlay.setAccessible(true);
+            types = overlay.getParameterTypes();
+            values = new Object[types.length];
+            Object pressed = ((java.util.List<?>) messages.getClass().getMethod("getAll").invoke(messages)).get(0);
+            for (int i = 0; i < types.length; i++) {
+                String name = types[i].getName();
+                if (name.equals(APP + "app.messaging.ReactionTarget")) {
+                    for (java.lang.reflect.Constructor<?> c : types[i].getConstructors())
+                        if (c.getParameterTypes().length == 8)
+                            values[i] = c.newInstance(pressed, 0, ((long) Float.floatToIntBits(48f) << 32) | Float.floatToIntBits(600f),
+                                ((long) Float.floatToIntBits(400f) << 32) | Float.floatToIntBits(100f),
+                                false, new ArrayList<>(), false, null);
+                } else if (name.equals(APP + "backend.domain.Chat")) values[i] = chat;
+                else if (name.equals("androidx.compose.runtime.Composer")) values[i] = null;
+                else values[i] = value(types[i]);
+            }
+        }
+        final Method call = overlay;
+        final Class<?>[] parameters = types;
+        final Object[] fixed = values;
+        AtomicReference<Throwable> problem = new AtomicReference<>();
+        Class<?> contactsApi = loader.loadClass(APP + "app.messaging.AppContacts");
+        Class<?> contactsKt = loader.loadClass(APP + "app.messaging.AppContactsKt");
+        Class<?> local = loader.loadClass("androidx.compose.runtime.ProvidableCompositionLocal");
+        Class<?> provided = loader.loadClass("androidx.compose.runtime.ProvidedValue");
+        Class<?> localKt = loader.loadClass("androidx.compose.runtime.CompositionLocalKt");
+        Object bookValue = local.getMethod("provides", Object.class)
+            .invoke(contactsKt.getMethod("getLocalContacts").invoke(null), stub(contactsApi));
+        Object locals = java.lang.reflect.Array.newInstance(provided, 1);
+        java.lang.reflect.Array.set(locals, 0, bookValue);
+        Method provider = localKt.getMethod("CompositionLocalProvider", locals.getClass(), function2, composer, int.class);
+        Method wrap = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt")
+            .getMethod("composableLambdaInstance", int.class, boolean.class, Object.class);
+        Object body = Proxy.newProxyInstance(loader, new Class<?>[]{function2}, (proxy, method, a) -> {
+            if (!"invoke".equals(method.getName())) return "equals".equals(method.getName()) ? (Object) (proxy == a[0])
+                : "hashCode".equals(method.getName()) ? (Object) System.identityHashCode(proxy) : "overlay";
+            Object[] passed = fixed.clone();
+            for (int i = 0; i < parameters.length; i++) if (parameters[i] == composer) passed[i] = a[0];
+            try { call.invoke(null, passed); }
+            catch (Throwable error) { problem.compareAndSet(null, error); }
+            return unit;
+        });
+        Object content = wrap.invoke(null, 85017601, true, body);
+        Object rootBody = Proxy.newProxyInstance(loader, new Class<?>[]{function2}, (proxy, method, a) -> {
+            if (!"invoke".equals(method.getName())) return "equals".equals(method.getName()) ? (Object) (proxy == a[0])
+                : "hashCode".equals(method.getName()) ? (Object) System.identityHashCode(proxy) : "locals";
+            try { provider.invoke(null, locals, content, a[0], 0); }
+            catch (Throwable error) { problem.compareAndSet(null, error); }
+            return unit;
+        });
+        Object screen = wrap.invoke(null, 85017602, true, rootBody);
+        runOnMainSync(() -> {
+            try {
+                FrameLayout surface = new FrameLayout(activity);
+                surface.setBackgroundColor(Color.WHITE);
+                View render = (View) composeView.getConstructor(Context.class).newInstance(activity);
+                composeView.getMethod("setContent", function2).invoke(render, screen);
+                surface.addView(render, new FrameLayout.LayoutParams(-1, -1));
+                activity.addContentView(surface, new FrameLayout.LayoutParams(-1, -1));
+            } catch (Throwable error) { problem.compareAndSet(null, error); }
+        });
+        SystemClock.sleep(6000);
+        if (problem.get() != null) throw new AssertionError("overlay did not compose", problem.get());
+        result.putString("OB_THREAD_LOG", shell("logcat -d -s THREAD_DEBUG:D").replace('\n', '|'));
+        Bitmap shot = getUiAutomation().takeScreenshot();
+        Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        small.compress(Bitmap.CompressFormat.PNG, 100, png);
+        result.putString("OB_THREAD_PIXELS", android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP));
+    }
+
+    private String shell(String command) throws Exception {
+        try (ParcelFileDescriptor pipe = getUiAutomation().executeShellCommand(command);
+             InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pipe)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            return out.toString("UTF-8");
+        }
+    }
+}
