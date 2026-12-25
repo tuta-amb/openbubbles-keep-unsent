@@ -60,4 +60,11 @@ if run_fixture SettingsSmoke OB_SETTINGS_OK settings-test.txt; then
 else
   printf '%s\n' 'Offline settings tests did not pass.' >&2
 fi
-(( pin_pass && caption_pass && data_pass && settings_pass ))
+emoji_pass=0
+if run_fixture EmojiSmoke OB_EMOJI_OK emoji-test.txt; then
+  emoji_pass=1
+  printf '%s\n' 'Offline emoji tests passed: keyword and glyph search, Flags letters scoped to Tapbacks, and UTF-8 round trips through the stock native bridge.'
+else
+  printf '%s\n' 'Offline emoji tests did not pass.' >&2
+fi
+(( pin_pass && caption_pass && data_pass && settings_pass && emoji_pass ))
