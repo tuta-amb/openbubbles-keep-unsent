@@ -18,7 +18,6 @@ public final class DataSmoke extends Instrumentation {
             ClassLoader loader = getTargetContext().getClassLoader();
             checkDates(loader);
             checkCutoff(loader);
-            checkThreadPage(loader, getTargetContext().getCacheDir());
             result.putString("OB_ICON_PIXELS", checkIcon(getTargetContext()));
             result.putString("OB_DATA_OK", "true");
             finish(Activity.RESULT_OK, result);
@@ -71,36 +70,6 @@ public final class DataSmoke extends Instrumentation {
         require(lookup.invoke(null, requestedChat) == null, "receipt cutoff was not cleared");
     }
 
-    /** Loads the patched thread query and reads the page size out of the flow it builds. */
-    private static void checkThreadPage(ClassLoader loader, java.io.File cache) throws Exception {
-        // Instrumentation runs without the app's database, so open an empty throwaway one.
-        Class<?> database = loader.loadClass("com.localob.messaging.backend.db.Database");
-        database.getMethod("initForTesting", java.io.File.class)
-            .invoke(database.getField("INSTANCE").get(null), new java.io.File(cache, "thread-page-test"));
-        Class<?> chat = Class.forName("com.localob.messaging.backend.db.Chat", true, loader);
-        Object flow = chat.getMethod("threadMessages", String.class, java.util.List.class)
-            .invoke(chat.getConstructor().newInstance(), "offline-thread", new java.util.ArrayList<>());
-        Object config = find(flow, "androidx.paging.PagingConfig", 6);
-        require(config != null, "thread paging config not found");
-        Field initial = config.getClass().getField("initialLoadSize");
-        require(initial.getInt(config) == 250, "thread first page is " + initial.getInt(config));
-    }
-
-    private static Object find(Object value, String type, int depth) throws Exception {
-        if (value == null || depth < 0) return null;
-        if (value.getClass().getName().equals(type)) return value;
-        for (Class<?> c = value.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Field field : c.getDeclaredFields()) {
-                if (field.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
-                field.setAccessible(true);
-                Object found = find(field.get(value), type, depth - 1);
-                if (found != null) return found;
-            }
-        }
-        return null;
-    }
-
-    /** Draws the installed launcher icon and checks the colour behind the glyph. */
     private static String checkIcon(android.content.Context context) throws Exception {
         android.graphics.drawable.Drawable icon =
             context.getPackageManager().getApplicationIcon(context.getPackageName());

@@ -56,7 +56,7 @@ fi
 data_pass=0
 if run_fixture DataSmoke OB_DATA_OK data-test.txt; then
   data_pass=1
-  printf '%s\n' 'Offline date, receipt cutoff and thread page tests passed: known dates only, selected message GUID scoped to its chat, reply threads load 250 first.'
+  printf '%s\n' 'Offline date and receipt cutoff tests passed: known dates only, selected message GUID scoped to its chat.'
 else
   printf '%s\n' 'Offline date and receipt cutoff tests did not pass.' >&2
 fi
