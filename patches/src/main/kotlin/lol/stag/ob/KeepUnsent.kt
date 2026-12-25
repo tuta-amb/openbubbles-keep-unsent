@@ -1,33 +1,36 @@
 package lol.stag.ob
 
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22b
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction20t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
-import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction12x
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction22b
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val CHAT_VIEW = "Lcom/localob/messaging/app/messaging/ConversationViewScreenKt;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
-private const val COLOR_SCHEME = "Landroidx/compose/material3/ColorScheme;"
+private const val TINT = "Llol/stag/ob/runtime/UnsentTint;"
+private const val THEME = "Lcom/localob/messaging/app/theme/MessagingThemeKt;"
+private const val FUNCTION2 = "Lkotlin/jvm/functions/Function2;"
 
 @Suppress("unused")
 val keepUnsent = bytecodePatch(
     name = "Keep incoming unsent messages",
-    description = "Shows received content next to an unsent marker, when the content still exists locally.",
+    description = "Keeps received content next to an unsent marker, with a red bubble, when the content still exists locally.",
     default = false,
 ) {
     compatibleWith(openBubbles)
+    extendWith("manual-unsent.mpe")
     execute {
         val methods = mutableClassDefBy(CHAT_VIEW).methods
         val bubble = methods.singleOrNull { it.name == "MessageBubble-4u75S8o" }?.implementation
@@ -64,39 +67,45 @@ val keepUnsent = bytecodePatch(
         bubble.addInstruction(caption + 3, BuilderInstruction22b(Opcode.ADD_INT_LIT8, 6, 52, -1))
         bubble.addInstruction(caption + 4, BuilderInstruction20t(Opcode.GOTO_16, normal))
 
-        // Use Material's error color for incoming captions; preserve the stock outgoing color.
-        val style = methods.singleOrNull { it.name == "UnsentPartCaption" }?.implementation
-            ?: throw PatchException("Caption style not found")
-        val outline = style.oneCall(COLOR_SCHEME, "getOutline-0d7_KjU")
-        val errorColors = classDefBy(COLOR_SCHEME).methods.filter { it.name.startsWith("getError-") &&
-            it.parameterTypes.isEmpty() && it.returnType == "J" }
-        val errorColor = errorColors.singleOrNull() ?: throw PatchException("Theme error color not found")
-        val outlineCall = style.instructions[outline] as? Instruction35c
-            ?: throw PatchException("Unexpected theme color register layout")
-        val colorReg = (style.instructions[outline + 1] as? OneRegisterInstruction)?.registerA
-            ?: throw PatchException("Expected wide color result")
-        checked(style.instructions[outline + 1].opcode == Opcode.MOVE_RESULT_WIDE &&
-            style.registerCount == 34 && outlineCall.registerC == 5 && colorReg == 5,
-            "theme error color destination")
-        val senderFlag = style.instructions.first() as? TwoRegisterInstruction
-        checked(senderFlag?.opcode == Opcode.MOVE_FROM16 && senderFlag.registerA == 0 &&
-            senderFlag.registerB == 30, "caption sender flag")
-        val override = style.oneCall("Lcom/localob/messaging/app/messaging/TranscriptLabelsKt;", "transcriptLabelColor-Iv8Zu3U")
-        val finalColorReg = (style.instructions[override + 1] as? OneRegisterInstruction)?.registerA
-            ?: throw PatchException("Expected wallpaper-adjusted color result")
-        checked(override == outline + 2 && finalColorReg == 6 &&
-            style.instructions[override + 1].opcode == Opcode.MOVE_RESULT_WIDE, "warning tint output")
-        val stockColor = style.newLabelForIndex(outline)
-        val useColor = style.newLabelForIndex(override + 2)
-        // Do not skip the stock label-color composable: it owns groups in the parent composition.
-        // Save the selected color across its call, then force it only for incoming captions.
-        style.addInstruction(override + 2, BuilderInstruction21t(Opcode.IF_NEZ, 0, useColor))
-        style.addInstruction(override + 3, BuilderInstruction12x(Opcode.MOVE_WIDE, finalColorReg, 10))
-        style.addInstruction(override, BuilderInstruction12x(Opcode.MOVE_WIDE, 10, colorReg))
-        val saveColor = style.newLabelForIndex(override)
-        style.addInstruction(outline, BuilderInstruction21t(Opcode.IF_NEZ, 0, stockColor))
-        style.addInstruction(outline + 1, BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 1, 5, 0, 0, 0, 0, errorColor))
-        style.addInstruction(outline + 2, BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, colorReg))
-        style.addInstruction(outline + 3, BuilderInstruction20t(Opcode.GOTO_16, saveColor))
+        // Keep the caption in its stock color and paint the kept bubble red instead.
+        val check = (0 until caption).lastOrNull { i ->
+            val ref = (bubble.instructions[i] as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass == "Ljava/util/Set;" && ref.name == "contains"
+        } ?: throw PatchException("Retracted part check not found")
+        val contains = bubble.instructions[check] as? Instruction35c
+            ?: throw PatchException("Unexpected retracted part check")
+        checked(caption - check < 12 && contains.registerCount == 2, "retracted part check")
+        bubble.replaceInstruction(check, BuilderInstruction35c(Opcode.INVOKE_STATIC, 3, contains.registerC,
+            contains.registerD, fromMe, 0, 0,
+            ImmutableMethodReference(TINT, "contains", listOf("Ljava/util/Set;", "Ljava/lang/Object;", "Z"), "Z")))
+
+        val boxes = bubble.instructions.indices.filter { i ->
+            val ref = (bubble.instructions[i] as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass == CHAT_VIEW && ref.name == "SwipeToReplyBox"
+        }
+        checked(boxes.size == 2, "message part containers")
+        for (box in boxes.reversed()) {
+            val cast = (box - 1 downTo box - 20).firstOrNull { i ->
+                val instruction = bubble.instructions[i]
+                instruction.opcode == Opcode.CHECK_CAST &&
+                    (instruction as ReferenceInstruction).reference.toString() == FUNCTION2
+            } ?: throw PatchException("Message part content not found")
+            val content = (bubble.instructions[cast] as OneRegisterInstruction).registerA
+            checked(content < 16, "message part content register")
+            bubble.addInstruction(cast + 1, BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, content, 0, 0, 0, 0,
+                ImmutableMethodReference(TINT, "wrap", listOf(FUNCTION2), FUNCTION2)))
+            bubble.addInstruction(cast + 2, BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, content))
+        }
+
+        val fill = mutableClassDefBy(THEME).methods.singleOrNull { it.name == "bubbleFillColor" }?.implementation
+            ?: throw PatchException("Bubble color not found")
+        val end = fill.instructions.indices.singleOrNull { fill.instructions[it].opcode == Opcode.RETURN_WIDE }
+            ?: throw PatchException("Unexpected bubble color returns")
+        val color = (fill.instructions[end] as OneRegisterInstruction).registerA
+        checked(fill.registerCount == 8 && color == 3, "bubble color registers")
+        // v5 is the Composer parameter.
+        fill.addInstruction(end, BuilderInstruction35c(Opcode.INVOKE_STATIC, 3, color, color + 1, 5, 0, 0,
+            ImmutableMethodReference(TINT, "fill", listOf("J", COMPOSER), "J")))
+        fill.addInstruction(end + 1, BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, color))
     }
 }

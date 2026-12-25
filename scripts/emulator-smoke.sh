@@ -49,7 +49,7 @@ else
 fi
 if run_fixture CaptionSmoke OB_CAPTION_OK caption-test.txt; then
   caption_pass=1
-  printf '%s\n' 'Offline caption test passed: stock warning composable rendered red text with synthetic data.'
+  printf '%s\n' 'Offline caption test passed: stock warning composable rendered untinted text, and the kept-bubble color turns red only for a marked part.'
 else
   printf '%s\n' 'Offline caption test did not pass.' >&2
 fi
@@ -70,7 +70,7 @@ fi
 emoji_pass=0
 if run_fixture EmojiSmoke OB_EMOJI_OK emoji-test.txt; then
   emoji_pass=1
-  printf '%s\n' 'Offline emoji tests passed: keyword and glyph search, Flags letters scoped to Tapbacks, and UTF-8 round trips through the stock native bridge.'
+  printf '%s\n' 'Offline emoji tests passed: keyword and glyph search, no single regional letters, and UTF-8 round trips through the stock native bridge.'
 else
   printf '%s\n' 'Offline emoji tests did not pass.' >&2
 fi

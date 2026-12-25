@@ -25,6 +25,7 @@ public final class CaptionSmoke extends Instrumentation {
         Bundle result = new Bundle();
         try {
             result.putString("OB_CAPTION_PIXELS", renderCaptionAndCheckColor());
+            checkBubbleColor();
             result.putString("OB_CAPTION_OK", "true");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
@@ -140,8 +141,16 @@ public final class CaptionSmoke extends Instrumentation {
                 }
             }
         }
-        require(redPixels >= 20, "isolated caption view did not draw red text on white, size " +
-            rendered.getWidth() + "x" + rendered.getHeight() + ", red pixels " + redPixels);
+        require(redPixels == 0, "caption is still tinted red, red pixels " + redPixels);
+        for (int y = 0; y < rendered.getHeight(); y++) {
+            for (int x = 0; x < rendered.getWidth(); x++) {
+                if (Color.red(rendered.getPixel(x, y)) < 128) {
+                    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        require(maxX > minX && maxY > minY, "caption drew no text");
         // Only the synthetic label is recorded, never the actual app window or a user's message.
         Bitmap proof = Bitmap.createBitmap(rendered, minX, minY, maxX - minX + 1, maxY - minY + 1);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
@@ -150,6 +159,57 @@ public final class CaptionSmoke extends Instrumentation {
         proof.recycle();
         rendered.recycle();
         return encoded;
+    }
+
+    /** Composes the real patched bubbleFillColor inside and outside the red wrapper. */
+    private void checkBubbleColor() throws Exception {
+        Context target = getTargetContext();
+        Intent intent = target.getPackageManager().getLaunchIntentForPackage(target.getPackageName());
+        Activity activity = startActivitySync(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        ClassLoader loader = activity.getClassLoader();
+        Class<?> composeView = loader.loadClass("androidx.compose.ui.platform.ComposeView");
+        Class<?> composer = loader.loadClass("androidx.compose.runtime.Composer");
+        Class<?> function = loader.loadClass("kotlin.jvm.functions.Function2");
+        Method fill = loader.loadClass("com.localob.messaging.app.theme.MessagingThemeKt")
+            .getMethod("bubbleFillColor", boolean.class, boolean.class, composer, int.class, int.class);
+        Class<?> tint = loader.loadClass("lol.stag.ob.runtime.UnsentTint");
+        Method contains = tint.getMethod("contains", java.util.Set.class, Object.class, boolean.class);
+        Method wrapper = tint.getMethod("wrap", function);
+        Object unit = loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        Method lambda = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt")
+            .getMethod("composableLambdaInstance", int.class, boolean.class, Object.class);
+        AtomicReference<Throwable> problem = new AtomicReference<>();
+        long[] seen = new long[3];
+        Object[] content = new Object[3];
+        for (int i = 0; i < 3; i++) {
+            final int index = i;
+            Object body = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
+                if (!"invoke".equals(method.getName())) return "equals".equals(method.getName()) ? (Object) (proxy == args[0])
+                    : "hashCode".equals(method.getName()) ? (Object) System.identityHashCode(proxy) : "bubble color fixture";
+                try { seen[index] = (Long) fill.invoke(null, false, false, args[0], 0, 0); }
+                catch (Throwable error) { problem.compareAndSet(null, error); }
+                return unit;
+            });
+            content[i] = lambda.invoke(null, 85017520 + i, true, body);
+        }
+        runOnMainSync(() -> {
+            try {
+                // 0: retracted incoming, 1: not retracted, 2: retracted but sent by this user.
+                java.util.Set<Integer> retracted = java.util.Collections.singleton(0);
+                for (int i = 0; i < 3; i++) {
+                    contains.invoke(null, retracted, i == 1 ? 1 : 0, i == 2);
+                    View view = (View) composeView.getConstructor(Context.class).newInstance(activity);
+                    composeView.getMethod("setContent", function).invoke(view, wrapper.invoke(null, content[i]));
+                    activity.addContentView(view, new FrameLayout.LayoutParams(-1, -2));
+                }
+            } catch (Throwable error) { problem.compareAndSet(null, error); }
+        });
+        for (int attempt = 0; attempt < 30 && (seen[0] == 0 || seen[1] == 0 || seen[2] == 0); attempt++)
+            SystemClock.sleep(150);
+        if (problem.get() != null) throw new AssertionError("bubble color did not compose", problem.get());
+        int marked = (int) (seen[0] >>> 32);
+        require(marked == 0xFFFFB4AB || marked == 0xFF8C1D18, "unsent bubble is not red: " + Long.toHexString(seen[0]));
+        require(seen[1] != seen[0] && seen[1] == seen[2], "red leaked to a bubble that was not unsent by someone else");
     }
 
     private static void require(boolean good, String message) {

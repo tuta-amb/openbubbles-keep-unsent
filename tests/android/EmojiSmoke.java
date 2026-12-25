@@ -29,7 +29,6 @@ public final class EmojiSmoke extends Instrumentation {
     private static final String APP = "com.localob.messaging.";
     private static final String PICKER = APP + "app.messaging.";
     private static final String RUST = APP + "backend.rust.";
-    private static final String L = new String(Character.toChars(0x1F1F1));
     private static final String FLAG = new String(Character.toChars(0x1F1FA)) + new String(Character.toChars(0x1F1F8));
     private static final String JOY = new String(Character.toChars(0x1F602));
     private static final String FIRE = new String(Character.toChars(0x1F525));
@@ -43,7 +42,6 @@ public final class EmojiSmoke extends Instrumentation {
             Map<Object, List<Object>> stock = syntheticCatalog(loader);
             verifyPatchedClasses(loader);
             checkSearch(loader, stock);
-            for (int i = 0; i < 26; i++) roundTrip(loader, new String(Character.toChars(0x1F1E6 + i)));
             roundTrip(loader, FLAG);
             roundTrip(loader, JOY);
             result.putString("OB_EMOJI_PIXELS", render(loader, stock));
@@ -84,21 +82,17 @@ public final class EmojiSmoke extends Instrumentation {
 
     private static void checkSearch(ClassLoader loader, Map<Object, List<Object>> stock) throws Exception {
         Method filter = loader.loadClass("lol.stag.ob.runtime.EmojiSearch")
-            .getDeclaredMethod("filtered", Map.class, String.class, boolean.class);
+            .getDeclaredMethod("filtered", Map.class, String.class);
         filter.setAccessible(true);
-        List<String> letters = glyphs(filter.invoke(null, stock, "regional indicator", true));
-        require(letters.size() == 26 && L.equals(letters.get(11)), "Tapback flags did not contain A–Z in order");
-        require(glyphs(filter.invoke(null, stock, L, true)).equals(Collections.singletonList(L)), "L glyph search failed");
-        require(glyphs(filter.invoke(null, stock, L, false)).isEmpty(), "Tapback letters leaked into sticker emoji");
-        for (boolean tapback : new boolean[]{true, false}) {
-            require(glyphs(filter.invoke(null, stock, "tears joy", tapback)).equals(Collections.singletonList(JOY)),
-                "CLDR multi-keyword query failed");
-            require(glyphs(filter.invoke(null, stock, FIRE, tapback)).equals(Collections.singletonList(FIRE)),
-                "exact glyph query failed");
-            require(glyphs(filter.invoke(null, stock, "xyzzy", tapback)).isEmpty(), "nonsense query had results");
-        }
-        List<String> complete = glyphs(filter.invoke(null, stock, "", true));
-        require(complete.size() == 29 && FLAG.equals(complete.get(28)), "stock flags or standard emoji changed");
+        String letter = new String(Character.toChars(0x1F1F1));
+        require(glyphs(filter.invoke(null, stock, "regional indicator")).isEmpty() &&
+            glyphs(filter.invoke(null, stock, letter)).isEmpty(), "single letters are still offered");
+        require(glyphs(filter.invoke(null, stock, "tears joy")).equals(Collections.singletonList(JOY)),
+            "CLDR multi-keyword query failed");
+        require(glyphs(filter.invoke(null, stock, FIRE)).equals(Collections.singletonList(FIRE)),
+            "exact glyph query failed");
+        require(glyphs(filter.invoke(null, stock, "xyzzy")).isEmpty(), "nonsense query had results");
+        require(glyphs(filter.invoke(null, stock, "")).equals(Arrays.asList(JOY, FIRE, FLAG)), "stock emoji changed");
         require(glyphs(stock).equals(Arrays.asList(JOY, FIRE, FLAG)), "shared catalog mutated");
     }
 
@@ -183,7 +177,7 @@ public final class EmojiSmoke extends Instrumentation {
         runOnMainSync(() -> {
             try {
                 Object state = gridClass.getConstructor(int.class, int.class).newInstance(0, 0);
-                change.invoke(chooser.invoke(null, state), "regional indicator");
+                change.invoke(chooser.invoke(null, state), "f");
                 Object content = Proxy.newProxyInstance(loader, new Class<?>[]{function2}, (p, m, a) -> {
                     if (!m.getName().equals("invoke")) return objectMethod(p, m.getName(), a);
                     try {

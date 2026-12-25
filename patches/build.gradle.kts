@@ -72,7 +72,8 @@ injectionBundle("Pin", "**/Coordinates.java", "**/ManualPin.java")
 injectionBundle("Dates", "**/MessageDates.java")
 injectionBundle("Settings", "**/DisplaySettings.java")
 injectionBundle("Receipt", "**/ManualReceipt.java", "**/ReceiptModes.java")
-injectionBundle("RegionalTapbacks", "**/RegionalTapbacks.java", "**/EmojiSearch.java", "**/EmojiNames.java")
+injectionBundle("EmojiSearch", "**/EmojiSearch.java", "**/EmojiNames.java")
+injectionBundle("Unsent", "**/UnsentTint.java")
 
 tasks.processResources { from(rootProject.file("third-party/UNICODE-LICENSE.txt")) }
 

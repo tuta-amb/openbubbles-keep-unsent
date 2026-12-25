@@ -20,16 +20,15 @@ private const val GRID = "Landroidx/compose/foundation/lazy/grid/LazyGridState;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val FN1 = "Lkotlin/jvm/functions/Function1;"
 private const val FN2 = "Lkotlin/jvm/functions/Function2;"
-private const val REGION = "Llol/stag/ob/runtime/RegionalTapbacks;"
 
 @Suppress("unused")
-val regionalIndicators = bytecodePatch(
-    name = "Add emoji search and regional Tapbacks",
-    description = "Search emoji by name or keyword in both pickers. Also adds single regional indicator letters A–Z to the Tapback Flags category.",
+val emojiSearch = bytecodePatch(
+    name = "Add emoji search",
+    description = "Search emoji by name or keyword in both pickers.",
     default = false,
 ) {
     compatibleWith(openBubbles)
-    extendWith("manual-regionaltapbacks.mpe")
+    extendWith("manual-emojisearch.mpe")
     execute {
         val view = mutableClassDefBy(PICKER)
         val methods = view.methods
@@ -49,16 +48,6 @@ val regionalIndicators = bytecodePatch(
             grid.parameterTypes.take(2) == listOf("Ljava/util/List;", GRID), "search field in picker column")
         grid.addInstructions(157, "invoke-static {v1, v2, v14}, $SEARCH->row(Ljava/util/List;$GRID$COMPOSER)V")
         view.installSearchBridges()
-
-        val glyph = methods.singleOrNull { it.name == "EmojiGlyph" && it.returnType == "V" }
-            ?: throw PatchException("Reaction emoji renderer not found")
-        val glyphCode = glyph.implementation ?: throw PatchException("Reaction emoji renderer has no code")
-        checked(glyphCode.registerCount == 45 && glyph.parameterTypes.firstOrNull() == "Ljava/lang/String;",
-            "picker glyph text argument")
-        glyph.addInstructions(0, """
-            invoke-static/range {p0 .. p0}, $REGION->pickerGlyph(Ljava/lang/String;)Ljava/lang/String;
-            move-result-object p0
-        """)
     }
 }
 

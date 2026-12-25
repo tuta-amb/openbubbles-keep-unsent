@@ -2,6 +2,11 @@ package lol.stag.ob.runtime;
 
 import androidx.compose.foundation.lazy.grid.LazyGridState;
 import androidx.compose.runtime.Composer;
+import androidx.compose.runtime.CompositionLocalKt;
+import androidx.compose.runtime.ProvidedValue;
+import androidx.compose.ui.platform.CompositionLocalsKt;
+import androidx.compose.ui.unit.Density;
+import androidx.compose.ui.unit.DensityKt;
 import androidx.compose.runtime.MutableState;
 import androidx.compose.runtime.SnapshotStateKt;
 import androidx.compose.runtime.internal.ComposableLambdaKt;
@@ -20,6 +25,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.regex.Pattern;
 import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 import kotlin.jvm.functions.Function2;
 
 public final class EmojiSearch {
@@ -35,6 +41,7 @@ public final class EmojiSearch {
             });
     // The grid of the picker being composed. Set right before each call below, on the composing thread.
     private static LazyGridState bound;
+    private static final float FIELD_SCALE = 0.8f;
     private EmojiSearch() {}
 
     public static void bind(LazyGridState grid) { bound = grid; }
@@ -70,10 +77,6 @@ public final class EmojiSearch {
         if (glyph.equals(literal)) return true;
         if (terms.length == 0) return false;
         String name = Index.WORDS.get(glyph);
-        if (glyph.codePointCount(0, glyph.length()) == 1) {
-            int value = glyph.codePointAt(0) - 0x1F1E6;
-            if (value >= 0 && value < 26) name = "regional indicator letter " + (char) ('a' + value);
-        }
         if (name == null) return false;
         String[] tokens = name.split(" ");
         for (String term : terms) {
@@ -85,19 +88,17 @@ public final class EmojiSearch {
     }
 
     static Map<EmojiCategory, List<PickerEmoji>> filtered(Map<EmojiCategory, List<PickerEmoji>> stock,
-                                                            String query, boolean tapbacks) {
+                                                            String query) {
         if (stock == null) return null;
         String literal = key(query.trim());
-        if (literal.isEmpty() && !tapbacks) return stock;
+        if (literal.isEmpty()) return stock;
         String ascii = words(literal);
         // When input is a glyph, match the exact glyph instead of its words.
         String[] terms = ascii.isEmpty() ? new String[0] : ascii.split(" ");
         Map<EmojiCategory, List<PickerEmoji>> result = new LinkedHashMap<>();
         for (Map.Entry<EmojiCategory, List<PickerEmoji>> section : stock.entrySet()) {
-            List<PickerEmoji> entries = tapbacks ? RegionalTapbacks.forSection(section.getValue(), section.getKey()) : section.getValue();
-            if (literal.isEmpty()) { result.put(section.getKey(), entries); continue; }
             List<PickerEmoji> matched = new ArrayList<>();
-            for (PickerEmoji entry : entries) {
+            for (PickerEmoji entry : section.getValue()) {
                 boolean match = matches(entry.getEmoji(), literal, terms);
                 if (!match) for (String variant : entry.getVariants()) {
                     if (matches(variant, literal, terms)) { match = true; break; }
@@ -110,11 +111,11 @@ public final class EmojiSearch {
     }
 
     public static Map<EmojiCategory, List<PickerEmoji>> tapbacks(Map<EmojiCategory, List<PickerEmoji>> stock) {
-        return filtered(stock, query(bound).getValue(), true);
+        return filtered(stock, query(bound).getValue());
     }
 
     public static Map<EmojiCategory, List<PickerEmoji>> stickers(Map<EmojiCategory, List<PickerEmoji>> stock) {
-        return filtered(stock, query(bound).getValue(), false);
+        return filtered(stock, query(bound).getValue());
     }
 
     private static final class SearchSections extends AbstractList<PickerSection> {
@@ -142,13 +143,22 @@ public final class EmojiSearch {
 
     private static void render(MutableState<String> query, LazyGridState grid, boolean empty, Composer composer) {
         String value = query.getValue();
-        EmojiPickerKt.stagEmojiSearchField(value, edited -> {
+        Function1<String, Unit> edit = edited -> {
             if (!value.equals(edited)) {
                 query.setValue(edited);
                 grid.requestScrollToItem(0, 0);
             }
             return Unit.INSTANCE;
-        }, label, composer);
+        };
+        // The stock Material field is 56dp tall with 16sp text. Scale its density down so height,
+        // padding and text shrink together.
+        Density density = composer.consume(CompositionLocalsKt.getLocalDensity());
+        CompositionLocalKt.CompositionLocalProvider(new ProvidedValue<?>[] { CompositionLocalsKt.getLocalDensity()
+                .provides(DensityKt.Density(density.getDensity() * FIELD_SCALE, density.getFontScale())) },
+            (Function2<Composer, Integer, Unit>) (inner, flags) -> {
+                EmojiPickerKt.stagEmojiSearchField(value, edit, label, inner);
+                return Unit.INSTANCE;
+            }, composer, 0);
         composer.startReplaceGroup(1726636103);
         if (empty && !value.trim().isEmpty()) EmojiPickerKt.stagEmojiSearchLabel("No matching emoji", composer);
         composer.endReplaceGroup();
