@@ -1,0 +1,152 @@
+package lol.stag.ob.smoke;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Runs only on a fresh, offline CI emulator. Never shipped or used on user data. */
+public final class PinSmoke extends Instrumentation {
+    @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
+
+    @Override public void onStart() {
+        final Bundle result = new Bundle();
+        try {
+            testDialogAndDraft();
+            result.putString("OB_PIN_OK", "true");
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable failure) {
+            result.putString("stream", android.util.Log.getStackTraceString(failure));
+            finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private void testDialogAndDraft() throws Exception {
+        final Context target = getTargetContext();
+        Intent intent = target.getPackageManager().getLaunchIntentForPackage(target.getPackageName());
+        require(intent != null, "test target has no launcher");
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = startActivitySync(intent);
+        waitForIdleSync();
+
+        ClassLoader loader = activity.getClassLoader();
+        Class<?> stateClass = loader.loadClass("com.localob.messaging.app.messaging.composer.MessageComposerState");
+        Class<?> pinClass = loader.loadClass("lol.stag.ob.runtime.ManualPin");
+        Class<?> fn = loader.loadClass("kotlin.jvm.functions.Function0");
+        Object unit = loader.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
+        AtomicBoolean done = new AtomicBoolean(false);
+        AtomicBoolean gps = new AtomicBoolean(false);
+        Object onDone = callback(loader, fn, unit, done);
+        Object useGps = callback(loader, fn, unit, gps);
+        AtomicReference<Object> state = new AtomicReference<>();
+        AtomicReference<Throwable> problem = new AtomicReference<>();
+        Runnable open = () -> {
+            try {
+                if (state.get() == null) state.set(stateClass.getConstructor().newInstance());
+                Object call = pinClass.getMethod("wrap", Context.class, stateClass, fn, fn)
+                    .invoke(null, activity, state.get(), onDone, useGps);
+                fn.getMethod("invoke").invoke(call);
+            } catch (Throwable error) { problem.set(error); }
+        };
+
+        runOnMainSync(open);
+        if (problem.get() != null) throw new AssertionError("could not open real coordinate dialog", problem.get());
+        require(awaitText("Choose a map pin") != null, "coordinate dialog title not found");
+        setCoordinate(0, "91");
+        setCoordinate(1, "-73.25");
+        click("Attach pin");
+        require(awaitText("Choose a map pin") != null, "invalid coordinate dismissed the dialog");
+        require(!done.get() && !gps.get(), "invalid input called a draft or GPS callback");
+        require(attachments(stateClass, state.get()).isEmpty(), "invalid input created a draft attachment");
+
+        setCoordinate(0, "40.25");
+        click("Attach pin");
+        waitForIdleSync();
+        require(done.get() && !gps.get(), "draft did not finish exactly on the manual path");
+        List<?> drafts = attachments(stateClass, state.get());
+        require(drafts.size() == 1, "expected exactly one attachment");
+        Object draft = drafts.get(0);
+        Method mime = draft.getClass().getMethod("getMimeType");
+        require("text/x-vlocation".equals(mime.invoke(draft)), "wrong attachment MIME type");
+        String path = (String) draft.getClass().getMethod("getLocalPath").invoke(draft);
+        String vcf = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+        require(vcf.contains("BEGIN:VCARD") && vcf.contains("40.25") && vcf.contains("-73.25"),
+            "the stock vCard writer did not preserve the entered coordinates");
+        Files.deleteIfExists(Paths.get(path));
+
+        done.set(false);
+        runOnMainSync(open);
+        if (problem.get() != null) throw new AssertionError("could not reopen the coordinate dialog", problem.get());
+        click("Use GPS");
+        waitForIdleSync();
+        require(gps.get() && !done.get(), "Use GPS did not take the separate stock callback");
+        require(attachments(stateClass, state.get()).size() == 1, "GPS callback changed the manual draft");
+    }
+
+    private static Object callback(ClassLoader loader, Class<?> type, Object unit, AtomicBoolean flag) {
+        return Proxy.newProxyInstance(loader, new Class<?>[]{type}, (proxy, method, args) -> {
+            if ("invoke".equals(method.getName())) { flag.set(true); return unit; }
+            if ("toString".equals(method.getName())) return "offline test callback";
+            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+            if ("equals".equals(method.getName())) return proxy == args[0];
+            throw new UnsupportedOperationException(method.getName());
+        });
+    }
+
+    private static List<?> attachments(Class<?> type, Object state) throws Exception {
+        return (List<?>) type.getMethod("getAttachments").invoke(state);
+    }
+
+    private void click(String label) {
+        AccessibilityNodeInfo node = awaitText(label);
+        require(node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK), "could not click " + label);
+    }
+
+    private AccessibilityNodeInfo awaitText(String value) {
+        for (int attempt = 0; attempt < 30; attempt++) {
+            AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+            if (root != null) {
+                for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(value)) {
+                    if (value.contentEquals(node.getText() == null ? "" : node.getText())) return node;
+                }
+            }
+            SystemClock.sleep(150);
+        }
+        return null;
+    }
+
+    private void setCoordinate(int index, String text) {
+        AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+        List<AccessibilityNodeInfo> edits = new ArrayList<>();
+        findEdits(root, edits);
+        edits.sort(Comparator.comparingInt(n -> { Rect r = new Rect(); n.getBoundsInScreen(r); return r.top; }));
+        require(edits.size() == 2, "coordinate dialog did not expose both editable fields");
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        require(edits.get(index).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args), "could not enter a coordinate");
+    }
+
+    private static void findEdits(AccessibilityNodeInfo node, List<AccessibilityNodeInfo> out) {
+        if (node == null) return;
+        if (node.isEditable() && "android.widget.EditText".contentEquals(node.getClassName())) out.add(node);
+        for (int i = 0; i < node.getChildCount(); i++) findEdits(node.getChild(i), out);
+    }
+
+    private static void require(boolean good, String message) {
+        if (!good) throw new AssertionError(message);
+    }
+}

@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -70,6 +70,10 @@ jobs:
           export APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           export AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
           bash scripts/verify-fixture.sh "${bundle[0]}" "$scratch"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
+            "$sdk/sdkmanager" 'platforms;android-35'
+          fi
+          bash scripts/build-emulator-test.sh "$scratch"
       - name: Allow accelerated x86_64 emulator on the ephemeral runner
         run: sudo chmod 0666 /dev/kvm
       - name: Offline launch smoke on API 35 (Google APIs, ARM64 translation)

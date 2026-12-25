@@ -24,4 +24,8 @@ adb logcat -b crash -d > "$2/crashes.txt"
 if grep -Fq "$app" "$2/crashes.txt"; then
   printf '%s\n' 'OpenBubbles process was recorded in the emulator crash log.' >&2; exit 1
 fi
-printf '%s\n' 'Offline smoke passed: arm64 support, install, launcher activity, foreground app, no app crash during observation.'
+printf '%s\n' 'Offline launch passed: arm64 support, install, foreground app, no app crash during observation.'
+adb install --no-streaming "$2/test.apk"
+timeout 80s adb shell am instrument -w -r lol.stag.ob.smoke/.PinSmoke | tee "$2/ui-test.txt"
+grep -Fxq 'INSTRUMENTATION_RESULT: OB_PIN_OK=true' < <(tr -d '\r' < "$2/ui-test.txt")
+printf '%s\n' 'Offline pin test passed: invalid coordinates rejected, valid pin in local draft, GPS callback separate.'

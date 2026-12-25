@@ -39,8 +39,16 @@ done
 names=('Keep incoming unsent messages' 'Send a chosen map pin' 'Do not send typing indicators' 'Send read receipts only on request' 'Hide conversation wallpaper locally' 'Show links without preview cards')
 patch_flags=()
 for name in "${names[@]}"; do patch_flags+=(--enable="$name"); done
-java -Xmx3g -jar morphe.jar patch --exclusive --validate --patches="$bundle" \
-  "${patch_flags[@]}" --out=patched.apk --result-file=patch-result.json stock.xapk
+# This disposable fixture key only lets the independent test APK instrument this test install.
+# It is intentionally not a production signing identity and is never uploaded.
+keytool -genkeypair -storetype PKCS12 -keystore test-signing.p12 -alias OpenBubblesFixture \
+  -storepass fixture-only -keypass fixture-only -keyalg RSA -keysize 2048 -validity 1 \
+  -dname 'CN=OpenBubbles Verify Fixture, O=Offline Test Only'
+java -Xmx3g -jar morphe.jar patch --exclusive --validate --unsigned --patches="$bundle" \
+  "${patch_flags[@]}" --out=patched-unsigned.apk --result-file=patch-result.json stock.xapk
+"$APKSIGNER" sign --ks test-signing.p12 --ks-key-alias OpenBubblesFixture \
+  --ks-pass pass:fixture-only --key-pass pass:fixture-only --out patched.apk patched-unsigned.apk
+rm -- patched-unsigned.apk
 jq -e --argjson expected "$(printf '%s\n' "${names[@]}" | jq -R . | jq -s .)" \
   '.success and (.failedPatches|length == 0) and ((.appliedPatches|sort) == ($expected|sort))' patch-result.json
 "$APKSIGNER" verify --verbose patched.apk
