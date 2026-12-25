@@ -50,7 +50,7 @@ public final class CaptionSmoke extends Instrumentation {
         Object body = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
             if ("invoke".equals(method.getName())) {
                 try { caption.invoke(null, false, null, args[0], 0); }
-                catch (Throwable error) { problem.set(error); }
+                catch (Throwable error) { problem.compareAndSet(null, error); }
                 return unit;
             }
             if ("toString".equals(method.getName())) return "offline caption fixture";
@@ -69,7 +69,7 @@ public final class CaptionSmoke extends Instrumentation {
                 composeView.getMethod("setContent", function).invoke(render, content);
                 surface.addView(render, new FrameLayout.LayoutParams(-1, -2));
                 activity.setContentView(surface);
-            } catch (Throwable error) { problem.set(error); }
+            } catch (Throwable error) { problem.compareAndSet(null, error); }
         });
         Rect bounds = new Rect();
         for (int attempt = 0; attempt < 30; attempt++) {
