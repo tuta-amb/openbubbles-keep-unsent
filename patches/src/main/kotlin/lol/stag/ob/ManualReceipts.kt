@@ -97,11 +97,15 @@ val manualReceipts = bytecodePatch(
         checked(code.registerCount == 89 && bubble.parameterTypes.take(2) == listOf(CHAT, MESSAGE) &&
             firstUnit?.definingClass == "Lkotlin/Unit;" && markerEnd?.name == "sourceInformationMarkerEnd",
             "inline message receipt slot")
-        bubble.addInstructions(tail + 4, """
+        // A branch lands on this instruction (messages without a reply count). Keep its slot and
+        // label and add the buttons after it, or that path would jump over them.
+        code.replaceInstruction(tail + 4, BuilderInstruction10x(Opcode.NOP))
+        bubble.addInstructions(tail + 5, """
             move-object/from16 v0, v71
             move-object/from16 v1, v72
             move-object/from16 v3, v43
             invoke-static {v0, v1, v3, v8}, $MANUAL->compose($CHAT$MESSAGE$SCOPE$COMPOSER)V
+            invoke-static {v8}, Landroidx/compose/runtime/ComposerKt;->sourceInformationMarkerEnd(Landroidx/compose/runtime/Composer;)V
         """)
         view.addReceiptBridges()
     }

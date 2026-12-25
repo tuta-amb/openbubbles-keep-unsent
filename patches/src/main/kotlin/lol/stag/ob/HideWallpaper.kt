@@ -1,9 +1,11 @@
 package lol.stag.ob
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
 private const val VIEW = "Lcom/localob/messaging/app/messaging/ConversationViewScreenKt;"
@@ -30,10 +32,14 @@ val hideWallpaper = bytecodePatch(
             start?.opcode == Opcode.MOVE_OBJECT_FROM16 && start.registerA == 0 && start.registerB == 34,
             "transcript's nullable wallpaper display value")
         // The stock renderer uses this nullable value for both the backdrop treatment and wallpaper.
-        body.addInstructions(render, """
+        // A branch lands on this instruction. Keep its slot (and label) and add the hook after it,
+        // or the jump would skip the hook.
+        code.replaceInstruction(render, BuilderInstruction10x(Opcode.NOP))
+        body.addInstructions(render + 1, """
             move-object/from16 v3, p4
             invoke-static {v0, v3}, $DISPLAY_SETTINGS->wallpaperFor(Ljava/lang/String;$SETTINGS_CHAT)Ljava/lang/String;
             move-result-object v0
+            invoke-static {}, Landroidx/compose/ui/platform/CompositionLocalsKt;->getLocalLayoutDirection()Landroidx/compose/runtime/ProvidableCompositionLocal;
         """)
         mutableClassDefBy(CHAT_SETTINGS_SCREEN).addChatSetting("wallpaperRow")
     }
