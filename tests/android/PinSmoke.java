@@ -7,7 +7,11 @@ import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inspector.WindowInspector;
+import android.widget.Button;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -112,8 +116,35 @@ public final class PinSmoke extends Instrumentation {
     }
 
     private void click(String label) {
-        AccessibilityNodeInfo node = awaitText(label);
-        require(node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK), "could not click " + label);
+        AtomicBoolean clicked = new AtomicBoolean(false);
+        for (int attempt = 0; attempt < 20 && !clicked.get(); attempt++) {
+            runOnMainSync(() -> {
+                for (View window : WindowInspector.getGlobalWindowViews()) {
+                    Button button = findButton(window, label);
+                    if (button != null && button.performClick()) {
+                        clicked.set(true);
+                        return;
+                    }
+                }
+            });
+            if (!clicked.get()) SystemClock.sleep(150);
+        }
+        require(clicked.get(), "could not click " + label);
+    }
+
+    private static Button findButton(View view, String label) {
+        if (view instanceof Button && view.isShown() && view.isEnabled()) {
+            Button button = (Button) view;
+            if (label.equalsIgnoreCase(button.getText().toString())) return button;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                Button result = findButton(group.getChildAt(i), label);
+                if (result != null) return result;
+            }
+        }
+        return null;
     }
 
     private AccessibilityNodeInfo awaitText(String value) {
