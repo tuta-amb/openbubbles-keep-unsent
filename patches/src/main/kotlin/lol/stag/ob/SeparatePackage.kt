@@ -39,7 +39,14 @@ val separatePackage = resourcePatch(
         rewrite("res/xml/contacts_sync_adapter.xml")
         rewrite("res/xml/contacts_structure.xml")
 
-        // Tell the two launcher icons apart.
+        // Tell the two launcher icons apart: same white glyph, purple instead of blue behind it.
+        document("res/values/colors.xml").use { dom ->
+            val colors = dom.getElementsByTagName("color")
+            val background = (0 until colors.length).map { colors.item(it) as Element }
+                .single { it.getAttribute("name") == "ic_launcher_background" }
+            checked(background.textContent.trim().endsWith("4990de", ignoreCase = true), "launcher icon colour")
+            background.textContent = "#ff8b5cd6"
+        }
         document("res/values/strings.xml").use { dom ->
             val strings = dom.getElementsByTagName("string")
             val name = (0 until strings.length).map { strings.item(it) as Element }

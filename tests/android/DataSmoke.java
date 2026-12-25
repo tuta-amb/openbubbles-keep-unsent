@@ -19,6 +19,7 @@ public final class DataSmoke extends Instrumentation {
             checkDates(loader);
             checkCutoff(loader);
             checkThreadPage(loader, getTargetContext().getCacheDir());
+            result.putString("OB_ICON_PIXELS", checkIcon(getTargetContext()));
             result.putString("OB_DATA_OK", "true");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
@@ -97,6 +98,21 @@ public final class DataSmoke extends Instrumentation {
             }
         }
         return null;
+    }
+
+    /** Draws the installed launcher icon and checks the colour behind the glyph. */
+    private static String checkIcon(android.content.Context context) throws Exception {
+        android.graphics.drawable.Drawable icon =
+            context.getPackageManager().getApplicationIcon(context.getPackageName());
+        android.graphics.Bitmap bitmap =
+            android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888);
+        icon.setBounds(0, 0, 432, 432);
+        icon.draw(new android.graphics.Canvas(bitmap));
+        int behind = bitmap.getPixel(216, 60);
+        require(behind == 0xff8b5cd6, "launcher icon colour " + Integer.toHexString(behind));
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+        return android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
     private static void require(boolean okay, String reason) {
