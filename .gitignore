@@ -1,0 +1,17 @@
+.gradle/
+.gradle-home/
+build/
+**/build/
+local.properties
+*.apk
+*.apks
+*.xapk
+*.aab
+*.dex
+*.smali
+*.jks
+*.keystore
+*.p12
+*.env
+__pycache__/
+work/
