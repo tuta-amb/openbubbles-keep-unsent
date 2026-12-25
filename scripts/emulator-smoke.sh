@@ -7,7 +7,14 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb shell cmd connectivity airplane-mode enable
 adb shell input keyevent 82
+# The store build goes on first, so a clashing authority or permission fails the second install.
+adb install-multiple --no-streaming "$2/splits/com.openbubbles.messaging.apk" \
+  "$2/splits/config.arm64_v8a.apk" "$2/splits/config.en.apk" "$2/splits/config.xxhdpi.apk"
 adb install --no-streaming "$1"
+both=$(adb shell pm list packages com.openbubbles.messaging | tr -d '\r')
+grep -Fxq 'package:com.openbubbles.messaging' <<< "$both"
+grep -Fxq "package:$app" <<< "$both"
+printf '%s\n' 'Store build and patched build are installed side by side.'
 # Use the launcher declared by the installed APK; do not rely on a guessed class name.
 component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
   -c android.intent.category.LAUNCHER "$app" | tail -n 1 | tr -d '\r')
