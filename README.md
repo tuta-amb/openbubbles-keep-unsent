@@ -19,25 +19,18 @@ Independent, opt-in Morphe patches for the Android Kotlin app `com.openbubbles.m
 The bundle does not change Apple's messaging protocol, settings on another device, or how someone else's client chooses to report status. No app APKs, account data, or signing keys belong in this repo.
 Emoji search uses [Unicode CLDR English annotations](third-party/README.md). Search stays on the device.
 
-## Build and apply
+## Build your own
 
-1. Run `bash ./gradlew :patches:buildAndroid` with JDK 21, or get **openbubbles-patches** from the latest successful build in [GitHub Actions](https://github.com/tuta-amb/openbubbles-keep-unsent/actions). The payload is a `.mpp` in `patches/build/libs/`.
-2. Use the matching stock build and add the `.mpp` in Morphe. Select the patches you want. The test input was a signed APKPure ARM64 split archive. The reported Play variant has a different minimum SDK; matching the name and build number alone does not prove identical DEX. Don't force a failed patch or mix in other splits.
-3. Before changing your installed app, read [install and test considerations](docs/considerations.md). A differently signed APK generally cannot update the store build in place. Don't uninstall the original until you've checked your backup and know how you will restore or reactivate.
+Full steps, from a fresh Linux machine to a signed ARM64 APK: **[docs/building.md](docs/building.md)**.
 
-### No Morphe Manager on your phone?
-
-[Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/blob/main/docs/documentation.md) can patch on a computer. Transfer the resulting APK to your phone for installation. On Linux, the local script downloads and verifies the pinned inputs, applies all eleven patches, and prompts you to sign with your own existing keystore. It doesn't upload or install the APK. You'll need JDK 21, Android SDK Build-Tools 36.0.0, and the usual `curl`, `jq`, `zipinfo`, and `unzip` utilities.
-
-For a first build, make a signing key on your own device and back it up privately. `keytool` prompts for passwords; don't type them into a chat or save them in this repository:
+Short version, with JDK 21 and Android SDK Build-Tools 36.0.0:
 
 ```sh
-keytool -genkeypair -storetype PKCS12 -keystore openbubbles-local.p12 \
-  -alias OpenBubbles -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Local OpenBubbles'
-bash scripts/patch-local.sh /path/to/patches-0.7.0.mpp openbubbles-local.p12 OpenBubbles-patched.apk
+bash ./gradlew :patches:buildAndroid
+bash scripts/patch-local.sh patches/build/libs/*.mpp your-key.p12 OpenBubbles-patched.apk
 ```
 
-For later builds, skip key generation and use the same keystore, alias and application ID. Android still won't update over the differently signed stock app. The script prints the output certificate fingerprint so you can compare future builds.
+The patches apply to the released app (build `20002304`), so no Flutter toolchain or app source is needed. Before installing, read [install and test considerations](docs/considerations.md).
 
 ## Slop disclaimer
 

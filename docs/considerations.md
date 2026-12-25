@@ -32,4 +32,4 @@
 - Review the bytecode against the exact device APK variant, especially register assumptions and Compose group balance around recalled parts and the new chat menu row.
 - Test notification behavior, mixed attachment downloads and partially recalled messages. No claim is made that Android notifications log unsends or that bytes survive clearing the cache.
 - Check how contacts, groups, merged chats, and multiple devices affect status in practice. The manual action is scoped to a single eligible chat, not account-wide control over every device.
-- Scope candidates still on the table: always-visible timestamps, granular attachment download/autoplay controls, keep unread until explicitly cleared. They are not in this bundle.
+- Scope candidates still on the table: always-visible timestamps, attachment autoplay controls and finer download rules (beyond Wi-Fi only and Data Saver), keep unread until explicitly cleared. They are not in this bundle.
