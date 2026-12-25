@@ -49,7 +49,7 @@ private fun MutableClass.typingMethod(): MutableMethod = methods.singleOrNull {
 
 private fun MutableMethod.addSendGate() {
     addInstructions(0, """
-        invoke-static {p0}, $DISPLAY_SETTINGS->sendTyping($SETTINGS_CHAT)Z
+        invoke-static {p0, p1}, $DISPLAY_SETTINGS->allowTyping(${SETTINGS_CHAT}Z)Z
         move-result v0
         if-nez v0, :stock_typing
         sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;

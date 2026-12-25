@@ -21,7 +21,7 @@ import java.util.Map;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Tests installed patch code and renders the six real native rows with offline synthetic chats. */
+/** Tests installed patch code and renders the seven native rows with offline synthetic chats. */
 public final class SettingsSmoke extends Instrumentation {
     private final AtomicReference<Throwable> uiFailure = new AtomicReference<>();
 
@@ -89,6 +89,7 @@ public final class SettingsSmoke extends Instrumentation {
                     require(Boolean.FALSE.equals(showCards.invoke(null)), "global link card switch did not turn off");
                     override.invoke(null, "offline-first", 0);
                     checkReceipts(loader, chat, prefs, first);
+                    checkPrelude(loader);
                 } catch (Throwable failure) { uiFailure.set(failure); }
             });
             if (uiFailure.get() != null) throw new AssertionError("Preference behavior", uiFailure.get());
@@ -216,6 +217,23 @@ public final class SettingsSmoke extends Instrumentation {
         require(((Map<?, ?>) pending.get(null)).isEmpty(), "fixture left a queued delivery behind");
     }
 
+    private static void checkPrelude(ClassLoader loader) throws Exception {
+        Class<?> patch = loader.loadClass("lol.stag.ob.runtime.ScheduledTyping");
+        Method before = patch.getDeclaredMethod("startTime", long.class, int.class);
+        Method test = patch.getDeclaredMethod("canStart", long.class, long.class, long.class);
+        before.setAccessible(true);
+        test.setAccessible(true);
+        long due = 1_000_000L;
+        for (int delay : new int[]{7000, 7650, 9400, 12000}) {
+            long start = (Long) before.invoke(null, due, delay);
+            require(start == due - delay && Boolean.TRUE.equals(test.invoke(null, start, start, due)),
+                "a valid prelude was not allowed at its planned time");
+            require(Boolean.FALSE.equals(test.invoke(null, start - 1, start, due)), "prelude started before its window");
+            require(Boolean.FALSE.equals(test.invoke(null, start + 651, start, due)), "late prelude would not be skipped");
+            require(Boolean.FALSE.equals(test.invoke(null, due, start, due)), "prelude would start at send time");
+        }
+    }
+
     private String render(Activity activity, ClassLoader loader, Class<?> settings, Class<?> chat,
                           Object first, Object unit) throws Exception {
         Class<?> composer = loader.loadClass("androidx.compose.runtime.Composer");
@@ -224,7 +242,11 @@ public final class SettingsSmoke extends Instrumentation {
         Method wrap = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt")
             .getMethod("composableLambdaInstance", int.class, boolean.class, Object.class);
         Class<?> modes = loader.loadClass("lol.stag.ob.runtime.ReceiptModes");
-        String[] titles = { "typingDefaultRow", "linkPreviewRow", "globalRow", "typingChatRow", "wallpaperRow", "chatRow" };
+        Class<?> prelude = loader.loadClass("lol.stag.ob.runtime.ScheduledTyping");
+        Class<?> function0 = loader.loadClass("kotlin.jvm.functions.Function0");
+        Object noOp = Proxy.newProxyInstance(loader, new Class<?>[] { function0 }, (proxy, method, args) ->
+            "invoke".equals(method.getName()) ? unit : objectMethod(proxy, method, args));
+        String[] titles = { "typingDefaultRow", "linkPreviewRow", "globalRow", "typingChatRow", "wallpaperRow", "chatRow", "renderRow" };
         int[] calls = new int[titles.length];
         AtomicReference<LinearLayout> surface = new AtomicReference<>();
         runOnMainSync(() -> {
@@ -235,11 +257,13 @@ public final class SettingsSmoke extends Instrumentation {
                 for (int i = 0; i < titles.length; i++) {
                     final int index = i;
                     Class<?> owner = i == 2 || i == 5 ? modes : settings;
-                    Method row = i < 3 ? owner.getMethod(titles[i], composer) : owner.getMethod(titles[i], chat, composer);
+                    Method row = i == 6 ? prelude.getMethod(titles[i], boolean.class, function0, composer) :
+                        i < 3 ? owner.getMethod(titles[i], composer) : owner.getMethod(titles[i], chat, composer);
                     Object body = Proxy.newProxyInstance(loader, new Class<?>[] { function }, (p, m, args) -> {
                         if ("invoke".equals(m.getName())) {
                             try {
-                                if (index < 3) row.invoke(null, args[0]);
+                                if (index == 6) row.invoke(null, true, noOp, args[0]);
+                                else if (index < 3) row.invoke(null, args[0]);
                                 else row.invoke(null, first, args[0]);
                                 calls[index]++;
                             } catch (Throwable error) { uiFailure.compareAndSet(null, error); }

@@ -78,6 +78,27 @@ public final class DisplaySettings {
         return approvedMergedTarget.get() == chat || typingFor(chat.getGuid());
     }
 
+    private static final java.util.Map<String, Long> liveTyping = new java.util.LinkedHashMap<>();
+
+    public static boolean allowTyping(Chat chat, boolean active) {
+        boolean allowed = sendTyping(chat);
+        if (allowed && chat instanceof com.localob.messaging.backend.db.Chat && hasChat(chat.getGuid())) {
+            synchronized (liveTyping) {
+                if (active) liveTyping.put(chat.getGuid(), android.os.SystemClock.elapsedRealtime());
+                else liveTyping.remove(chat.getGuid());
+                while (liveTyping.size() > 64) liveTyping.remove(liveTyping.keySet().iterator().next());
+            }
+        }
+        return allowed;
+    }
+
+    static boolean hasRecentTyping(String guid) {
+        synchronized (liveTyping) {
+            Long stamp = liveTyping.get(guid);
+            return stamp != null && android.os.SystemClock.elapsedRealtime() - stamp < 15_000;
+        }
+    }
+
     // A merged chat's own preference wins over its current backing route. The stock merged
     // coroutine dispatch invokes the DB chat synchronously. The exception is scoped to that exact
     // target and removed before suspension, so it cannot leak to another conversation.
