@@ -15,6 +15,9 @@ import android.widget.LinearLayout;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.Collections;
+import java.util.Map;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -142,6 +145,7 @@ public final class SettingsSmoke extends Instrumentation {
             "another chat lost its normal delivery notification");
         require(Boolean.FALSE.equals(notify.invoke(null, null, other, false, syntheticContext, null)),
             "stock delivery suppression was turned back on");
+        checkManualDelivery(loader, rust, chat, event, context, session, manual, first, other, notify);
         select.invoke(null, displayed, 2);
         require(Boolean.FALSE.equals(autoRead.invoke(null, first)), "Delivery only enabled automatic Read");
         require(Boolean.TRUE.equals(notify.invoke(null, null, first, true, syntheticContext, null)),
@@ -152,6 +156,64 @@ public final class SettingsSmoke extends Instrumentation {
         require(Boolean.FALSE.equals(notify.invoke(null, null, null, true, syntheticContext, null)),
             "global No receipts did not handle unknown chat");
         select.invoke(null, null, 2);
+    }
+
+    private static void checkManualDelivery(ClassLoader loader, String rust, Class<?> chat, Class<?> event,
+                                            Class<?> certification, Class<?> session, Class<?> manual,
+                                            Object first, Object other, Method notify) throws Exception {
+        String guid = "9A500C88-F40D-452E-B320-A96D331998A7";
+        Class<?> noHandle = loader.loadClass(rust + "NoHandle");
+        Object marker = noHandle.getField("INSTANCE").get(null);
+        Object sessionA = session.getConstructor(noHandle).newInstance(marker);
+        Object sessionB = session.getConstructor(noHandle).newInstance(marker);
+        Class<?> target = loader.loadClass(manual.getName() + "$Target");
+        Constructor<?> makeTarget = target.getDeclaredConstructor(chat, String.class);
+        makeTarget.setAccessible(true);
+        Object actualTarget = makeTarget.newInstance(first, guid);
+        Object wrongChat = makeTarget.newInstance(other, guid);
+        Method match = manual.getDeclaredMethod("pendingFor", target, session, boolean.class);
+        match.setAccessible(true);
+        require(match.invoke(null, actualTarget, sessionA, false) == null,
+            "manual delivery unexpectedly available for message history");
+
+        Class<?> serviceType = loader.loadClass(rust + "MessageType");
+        Object iMessage = loader.loadClass(rust + "MessageType$IMessage").getField("INSTANCE").get(null);
+        Class<?> normal = loader.loadClass(rust + "NormalMessage");
+        Object message = normal.getConstructor(java.util.List.class, String.class, String.class, String.class,
+            serviceType, String.class, loader.loadClass(rust + "ExtensionApp"), loader.loadClass(rust + "LinkMeta"),
+            boolean.class, loader.loadClass(rust + "ScheduleMode"), loader.loadClass(rust + "ShareProfileMessage"))
+            .newInstance(Collections.emptyList(), null, null, null, iMessage, null, null, null, false, null, null);
+        Class<?> pushType = loader.loadClass(rust + "PushChatMessage");
+        Object push = loader.loadClass(rust + "PushChatMessage$Message").getConstructor(normal).newInstance(message);
+        Constructor<?> makeEvent = event.getDeclaredConstructor(String.class, String.class,
+            loader.loadClass(rust + "ConversationData"), pushType, long.class, java.util.List.class,
+            boolean.class, boolean.class, certification);
+        makeEvent.setAccessible(true);
+        Object incoming = makeEvent.newInstance(guid, "fixture", null, push, 0L, null, true, false, null);
+        require(Boolean.FALSE.equals(notify.invoke(null, incoming, first, true, null, sessionA)),
+            "ordinary delivery was not held in No receipts");
+        Object held = match.invoke(null, actualTarget, sessionA, false);
+        require(held != null, "eligible delivery not available for manual action");
+        require(match.invoke(null, wrongChat, sessionA, false) == null, "held delivery crossed chats");
+        require(match.invoke(null, actualTarget, sessionB, false) == null, "held delivery crossed sessions");
+        Field selected = manual.getDeclaredField("manualDelivery");
+        selected.setAccessible(true);
+        @SuppressWarnings("unchecked") ThreadLocal<Object> oneSend = (ThreadLocal<Object>) selected.get(null);
+        oneSend.set(held);
+        try {
+            require(Boolean.TRUE.equals(notify.invoke(null, incoming, first, true, null, sessionA)),
+                "manual opt-in did not authorize its original ordinary route");
+            require(Boolean.FALSE.equals(notify.invoke(null, incoming, other, true, null, sessionA)),
+                "manual opt-in leaked to a different route");
+            require(Boolean.FALSE.equals(notify.invoke(null, incoming, first, true, null, sessionB)),
+                "manual opt-in leaked to a different session");
+        } finally { oneSend.remove(); }
+        require(match.invoke(null, actualTarget, sessionA, true) == held &&
+                match.invoke(null, actualTarget, sessionA, true) == null,
+            "manual delivery could be consumed twice");
+        Field pending = manual.getDeclaredField("pending");
+        pending.setAccessible(true);
+        require(((Map<?, ?>) pending.get(null)).isEmpty(), "fixture left a queued delivery behind");
     }
 
     private String render(Activity activity, ClassLoader loader, Class<?> settings, Class<?> chat,
