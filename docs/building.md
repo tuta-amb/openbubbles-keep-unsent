@@ -82,7 +82,7 @@ If your key alias isn't `OpenBubbles`, set `OB_SIGN_ALIAS`.
 
 ## 5. Install
 
-Read [install and test considerations](considerations.md) **before** this step. Your key differs from the store's, so Android cannot update the store build in place, and removing it deletes its local data. Back up first.
+Read [install and test considerations](considerations.md) **before** this step. The patched app has its own application ID, `com.openbubbles.messaging.patched`, so it installs next to the store app and starts empty. If you leave that patch out, your key differs from the store's, so Android cannot update the store build in place, and removing it deletes its local data.
 
 ```sh
 adb install OpenBubbles-patched.apk       # or copy the APK to the phone and open it
@@ -102,7 +102,7 @@ adb install -r OpenBubbles-new.apk
 
 - **Hash mismatch on `stock.xapk`:** the download is not the pinned file. Don't bypass the check.
 - **`fingerprint mismatch` while patching:** you're patching a different build than `20002304`. The patches need porting before they'll work.
-- **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** the installed app is signed with another key. See step 5.
+- **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** an earlier patched build signed with another key is installed. See step 5.
 
 ## What is and isn't checked
 

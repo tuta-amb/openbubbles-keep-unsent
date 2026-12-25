@@ -3,6 +3,7 @@
 ## Before installing on your phone
 
 - Only ARM64 `com.openbubbles.messaging` `2.0.0`/`20002304` was targeted. Keep the old app and a readable backup until you decide you're ready. [OpenBubbles backup and restore](https://openbubbles.app/docs/backupandrestore.html) · [Activation FAQ](https://openbubbles.app/docs/faq.html) · [Renewal help](https://openbubbles.app/docs/renewal.html).
+- From 0.8.0 the patched app installs as `com.openbubbles.messaging.patched`, next to the store app, with separate data. Builds before 0.8.0 used the store ID and are not updated by newer ones.
 - Android normally rejects an in-place update signed by a different key. The CI fixture uses a disposable key. If building for your own use, keep your signing key private and safe for future updates. Don't uninstall a working build to get past a signature error without a recovery plan.
 - Keep hardware-info and activation files private and on devices you control. Never attach them to an issue, a run log, or a message to someone helping you test. A reactivated client does not necessarily pull your full history.
 - A recalled attachment cannot be rendered if the bytes are missing or no longer obtainable. Storage cleaning can still remove local bytes. This patch uses the app's normal part renderer, so a recalled image may display on its own instead of in the original media group.
