@@ -37,7 +37,7 @@ val regionalIndicators = bytecodePatch(
             ?: throw PatchException("Reaction picker not found")
         val stickers = mutableClassDefBy(STICKERS).methods.singleOrNull { it.name == "EmojiStickers" && it.returnType == "V" }
             ?: throw PatchException("Sticker emoji picker not found")
-        reactions.search(PICKER, "ReactionPicker\$lambda\$1", 25, "tapbacks", 0, "v20", 12)
+        reactions.search(PICKER, "ReactionPicker\$lambda\$1", 25, "tapbacks", 0, "v20", 13)
         stickers.search(STICKERS, "EmojiStickers\$lambda\$1", 16, "stickers", 1, "v13", 12)
 
         val grid = methods.singleOrNull { it.name == "PickerGrid" && it.returnType == "V" }
