@@ -14,10 +14,11 @@ private const val ANNOTATED = "Landroidx/compose/ui/text/AnnotatedString;"
 @Suppress("unused")
 val plainLinkPreviews = bytecodePatch(
     name = "Show links without preview cards",
-    description = "Displays message text and tappable URLs in normal bubbles instead of rich cards. Not a network block.",
+    description = "Adds a global setting for rich cards or plain tappable URLs. Not a network block.",
     default = false,
 ) {
     compatibleWith(openBubbles)
+    dependsOn(displaySettings)
     execute {
         val methods = mutableClassDefBy(VIEW).methods
         val preview = methods.singleOrNull {
@@ -31,6 +32,9 @@ val plainLinkPreviews = bytecodePatch(
         // Use stock URL annotation and bubble handling. Leave the source message, its metadata and
         // background network policy alone. Retain the caller's tap/long-press and overlay behavior.
         preview.addInstructions(0, """
+            invoke-static {}, $DISPLAY_SETTINGS->showLinkPreviews()Z
+            move-result v0
+            if-nez v0, :stock_card
             move-object/from16 v0, p0
             invoke-virtual {v0}, $LINK->getOriginalUrl()Ljava/lang/String;
             move-result-object v1
@@ -93,6 +97,9 @@ val plainLinkPreviews = bytecodePatch(
           :text_bubble
             invoke-static/range {v0 .. v10}, $VIEW->TextBubble(${ANNOTATED}Z${GESTURES}ZLjava/lang/String;ZFLjava/util/Map;${COMPOSER}II)V
             return-void
+          :stock_card
+            nop
         """)
+        mutableClassDefBy(SETTINGS_SCREEN).addGlobalSetting("linkPreviewRow")
     }
 }
