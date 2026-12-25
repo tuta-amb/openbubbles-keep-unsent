@@ -13,6 +13,7 @@ Independent, opt-in Morphe patches for the Android Kotlin app `com.openbubbles.m
 | **Show all known message timestamps** | Tap a message to see the stored sent date, plus separate delivered and read dates when recorded for an outgoing message. No inferred arrival or local read dates. |
 | **Add emoji search and regional Tapbacks** | Search by English name, keyword, or glyph in the Tapback picker and the stickers menu’s emoji grid. The Tapback **Flags** category also includes single regional indicators A–Z. Stock Tapback and sticker actions are unchanged. Live delivery and recipient display of a lone indicator are not verified. |
 | **Add a typing prelude to scheduled sends** | Schedule with **Send Later**, then enable **Typing prelude** on an eligible queued direct iMessage. With OpenBubbles running and online, it aims to show typing for a random 7–12 seconds before send. This one send can show typing even when passive typing is off. The scheduled message sends as usual if the prelude is missed. |
+| **Add inline text effects** | Select text in the composer, open the selection menu, and pick **Text Effects**: Big, Small, Shake, Nod, Explode, Ripple, Bloom or Jitter. **No effect** removes it. Affected words are tinted in the composer and animate after sending. An effect replaces bold, italic, underline or strikethrough on those words, and is dropped if you edit them. Per [Apple](https://support.apple.com/guide/iphone/format-text-and-animate-messages-iphe5c5af4d4/ios), older devices and SMS show plain text. Live recipient rendering is not verified. |
 
 The bundle does not change Apple's messaging protocol, settings on another device, or how someone else's client chooses to report status. No app APKs, account data, or signing keys belong in this repo.
 Emoji search uses [Unicode CLDR English annotations](third-party/README.md). Search stays on the device.
@@ -25,14 +26,14 @@ Emoji search uses [Unicode CLDR English annotations](third-party/README.md). Sea
 
 ### No Morphe Manager on your phone?
 
-[Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/blob/main/docs/documentation.md) can patch on a computer. Transfer the resulting APK to your phone for installation. On Linux, the local script downloads and verifies the pinned inputs, applies all nine patches, and prompts you to sign with your own existing keystore. It doesn't upload or install the APK. You'll need JDK 21, Android SDK Build-Tools 36.0.0, and the usual `curl`, `jq`, `zipinfo`, and `unzip` utilities.
+[Morphe Desktop](https://github.com/MorpheApp/morphe-desktop/blob/main/docs/documentation.md) can patch on a computer. Transfer the resulting APK to your phone for installation. On Linux, the local script downloads and verifies the pinned inputs, applies all ten patches, and prompts you to sign with your own existing keystore. It doesn't upload or install the APK. You'll need JDK 21, Android SDK Build-Tools 36.0.0, and the usual `curl`, `jq`, `zipinfo`, and `unzip` utilities.
 
 For a first build, make a signing key on your own device and back it up privately. `keytool` prompts for passwords; don't type them into a chat or save them in this repository:
 
 ```sh
 keytool -genkeypair -storetype PKCS12 -keystore openbubbles-local.p12 \
   -alias OpenBubbles -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Local OpenBubbles'
-bash scripts/patch-local.sh /path/to/patches-0.5.0.mpp openbubbles-local.p12 OpenBubbles-patched.apk
+bash scripts/patch-local.sh /path/to/patches-0.6.0.mpp openbubbles-local.p12 OpenBubbles-patched.apk
 ```
 
 For later builds, skip key generation and use the same keystore, alias and application ID. Android still won't update over the differently signed stock app. The script prints the output certificate fingerprint so you can compare future builds.

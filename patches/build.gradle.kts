@@ -77,3 +77,5 @@ injectionBundle("RegionalTapbacks", "**/RegionalTapbacks.java", "**/EmojiSearch.
 tasks.processResources { from(rootProject.file("third-party/UNICODE-LICENSE.txt")) }
 
 injectionBundle("Prelude", "**/ScheduledTyping.java")
+
+injectionBundle("Inline", "**/InlineEffects.java")

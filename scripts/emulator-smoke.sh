@@ -67,4 +67,11 @@ if run_fixture EmojiSmoke OB_EMOJI_OK emoji-test.txt; then
 else
   printf '%s\n' 'Offline emoji tests did not pass.' >&2
 fi
-(( pin_pass && caption_pass && data_pass && settings_pass && emoji_pass ))
+inline_pass=0
+if run_fixture InlineSmoke OB_INLINE_OK inline-test.txt; then
+  inline_pass=1
+  printf '%s\n' 'Offline inline effect tests passed: real selection menu and dialog, all eight effects through the stock mapper, draft and edit round trips, and range tracking.'
+else
+  printf '%s\n' 'Offline inline effect tests did not pass.' >&2
+fi
+(( pin_pass && caption_pass && data_pass && settings_pass && emoji_pass && inline_pass ))
