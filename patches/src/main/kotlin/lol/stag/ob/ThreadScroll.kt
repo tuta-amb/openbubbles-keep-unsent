@@ -10,12 +10,12 @@ private const val DB_CHAT = "Lcom/localob/messaging/backend/db/Chat;"
 
 /*
  * A reply thread pages oldest first. Stock jumps to the last loaded message on open, then animates
- * on to each further page. Loading the whole thread in the first page leaves nothing to chase.
+ * on to each further page. A first page of 250 holds most whole threads, leaving nothing to chase.
  */
 @Suppress("unused")
 val threadScroll = bytecodePatch(
     name = "Open reply threads at the latest message",
-    description = "Loads a reply thread in one page so it no longer scrolls down after opening.",
+    description = "Loads up to 250 thread replies at once so they no longer scroll down after opening.",
     default = false,
 ) {
     compatibleWith(openBubbles)
@@ -27,6 +27,6 @@ val threadScroll = bytecodePatch(
         val initial = code.instructions[at]
         checked((initial as? NarrowLiteralInstruction)?.narrowLiteral == 40 &&
             (initial as? OneRegisterInstruction)?.registerA == 5, "thread first page size")
-        thread.replaceInstruction(at, "const/16 v5, 0x3e8")
+        thread.replaceInstruction(at, "const/16 v5, 0xfa")
     }
 }

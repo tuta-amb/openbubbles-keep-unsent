@@ -82,7 +82,7 @@ public final class DataSmoke extends Instrumentation {
         Object config = find(flow, "androidx.paging.PagingConfig", 6);
         require(config != null, "thread paging config not found");
         Field initial = config.getClass().getField("initialLoadSize");
-        require(initial.getInt(config) == 1000, "thread first page is " + initial.getInt(config));
+        require(initial.getInt(config) == 250, "thread first page is " + initial.getInt(config));
     }
 
     private static Object find(Object value, String type, int depth) throws Exception {
