@@ -84,23 +84,32 @@ public final class ManualReceipt {
                                          CertifiedContext certification, SharedPushStateHandle session) {
         Pending manual = manualDelivery.get();
         if (manual != null && manual.event == event) {
-            return requested && certification == null && session == manual.session &&
-                chat != null && manual.chat.equals(chat.getGuid());
+            return requested && session == manual.session &&
+                (manual.chat == null || (chat != null && manual.chat.equals(chat.getGuid())));
         }
         if (!requested) return false;
         if (ReceiptModes.effective(chat) != ReceiptModes.NONE) return true;
-        // Only hold ordinary delivery events. Do not re-submit certification after the app has acknowledged it.
-        if (certification == null && session != null && chat != null && chat.getGuid() != null && !chat.isGroup() &&
+        // Current Apple devices ask for certified delivery, so those messages must be held too.
+        if (session != null && (chat == null || !chat.isGroup()) &&
             !event.getVerificationFailed() && event.getId() != null && event.getSender() != null &&
             event.getMessage() instanceof PushChatMessage.Message &&
             ((PushChatMessage.Message) event.getMessage()).getV1().getService() instanceof MessageType.IMessage) {
             synchronized (pending) {
                 prune();
-                pending.put(key(event.getId()), new Pending(event, session, chat.getGuid()));
+                pending.put(key(event.getId()), new Pending(event, session, chat == null ? null : chat.getGuid()));
                 while (pending.size() > 64) pending.remove(pending.keySet().iterator().next());
             }
         }
         return false;
+    }
+
+    /**
+     * The certification was already answered, without notifying the sender, when the message arrived.
+     * A manual "Mark delivered" sends the ordinary delivered receipt instead of answering it again.
+     */
+    public static CertifiedContext certification(MessageInst event, CertifiedContext stock) {
+        Pending manual = manualDelivery.get();
+        return manual != null && manual.event == event ? null : stock;
     }
 
     private static void prune() {
@@ -113,7 +122,8 @@ public final class ManualReceipt {
             prune();
             String id = key(target.guid);
             Pending entry = pending.get(id);
-            if (entry == null || entry.session != session || !entry.chat.equals(target.chat.getGuid())) return null;
+            if (entry == null || entry.session != session ||
+                (entry.chat != null && !entry.chat.equals(target.chat.getGuid()))) return null;
             return consume ? pending.remove(id) : entry;
         }
     }

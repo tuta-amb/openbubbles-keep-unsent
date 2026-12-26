@@ -55,6 +55,8 @@ val manualReceipts = bytecodePatch(
             move-object/from16 v11, p2
             invoke-static {v11, v5, v2, v10, v1}, $MANUAL->notifyDelivery($EVENT${DB_CHAT}ZLcom/localob/messaging/backend/rust/CertifiedContext;Lcom/localob/messaging/backend/rust/SharedPushStateHandle;)Z
             move-result v2
+            invoke-static {v11, v10}, $MANUAL->certification(${EVENT}Lcom/localob/messaging/backend/rust/CertifiedContext;)Lcom/localob/messaging/backend/rust/CertifiedContext;
+            move-result-object v10
         """)
 
         val marker = mutableClassDefBy("Lcom/localob/messaging/backend/db/Chat${'$'}markRead${'$'}2;")

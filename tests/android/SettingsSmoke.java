@@ -213,6 +213,25 @@ public final class SettingsSmoke extends Instrumentation {
         require(match.invoke(null, actualTarget, sessionA, true) == held &&
                 match.invoke(null, actualTarget, sessionA, true) == null,
             "manual delivery could be consumed twice");
+        // A message asking for certified delivery (any current iPhone) can also be marked delivered later.
+        Constructor<?> makeContext = certification.getDeclaredConstructor(int.class, byte[].class,
+            String.class, String.class, byte[].class, byte[].class);
+        makeContext.setAccessible(true);
+        Object certified = makeContext.newInstance(1, new byte[0], "fixture", "fixture", new byte[0], new byte[0]);
+        Object fromPhone = makeEvent.newInstance(guid, "fixture", null, push, 0L, null, true, false, certified);
+        Method route = manual.getMethod("certification", event, certification);
+        require(Boolean.FALSE.equals(notify.invoke(null, fromPhone, first, true, certified, sessionA)),
+            "certified delivery was not suppressed in No receipts");
+        require(route.invoke(null, fromPhone, certified) == certified, "arrival lost its certification");
+        Object heldCertified = match.invoke(null, actualTarget, sessionA, true);
+        require(heldCertified != null, "certified delivery not available for manual action");
+        oneSend.set(heldCertified);
+        try {
+            require(Boolean.TRUE.equals(notify.invoke(null, fromPhone, first, true, certified, sessionA)),
+                "manual opt-in did not authorize a certified message");
+            require(route.invoke(null, fromPhone, certified) == null,
+                "manual delivery answered the certification twice instead of sending a receipt");
+        } finally { oneSend.remove(); }
         Field pending = manual.getDeclaredField("pending");
         pending.setAccessible(true);
         require(((Map<?, ?>) pending.get(null)).isEmpty(), "fixture left a queued delivery behind");
