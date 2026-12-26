@@ -89,6 +89,17 @@ public final class ManualPin {
         dialog.show();
     }
 
+    /** Apple's name for a current location, in place of the stock temporary name the iPhone would show. */
+    public static File currentLocationFile(File stock) {
+        try {
+            File folder = File.createTempFile("pin-", "", stock.getParentFile());
+            if (folder.delete() && folder.mkdir()) return new File(folder, "CL.loc.vcf");
+        } catch (IOException e) {
+            // Keep the stock name so the location still sends.
+        }
+        return stock;
+    }
+
     /** The typed title on one line, or the stock name when nothing usable was typed. */
     private static String label(String typed) {
         String clean = typed.replaceAll("\\p{Cntrl}", " ").trim().replaceFirst("^[.\\s]+", "");

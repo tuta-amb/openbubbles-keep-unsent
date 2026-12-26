@@ -99,6 +99,13 @@ public final class PinSmoke extends Instrumentation {
         require(name.equals("CL" + suffix) && path.endsWith("/" + name), "blank title did not use Apple's name: " + name);
         Files.deleteIfExists(Paths.get(path));
 
+        // The GPS path: verify the hooked writer loads, and what its file gets renamed to.
+        loader.loadClass("com.localob.messaging.app.messaging.CurrentLocationKt$writeLocationVcf$2").getDeclaredMethods();
+        java.io.File renamed = (java.io.File) pinClass.getMethod("currentLocationFile", java.io.File.class)
+            .invoke(null, new java.io.File(target.getCacheDir(), "temp-0a1b2c3d-CL.loc.vcf"));
+        require(renamed.getName().equals("CL.loc.vcf") && renamed.getParentFile().isDirectory(),
+            "GPS send kept the temporary name: " + renamed);
+
         done.set(false);
         runOnMainSync(open);
         if (problem.get() != null) throw new AssertionError("could not open the titled pin dialog", problem.get());
