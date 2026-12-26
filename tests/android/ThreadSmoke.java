@@ -233,7 +233,7 @@ public final class ThreadSmoke extends Instrumentation {
             try {
                 FrameLayout surface = new FrameLayout(activity);
                 surface.setBackgroundColor(Color.WHITE);
-                if (status) surface.setPadding(80, 600, 0, 0);
+                if (status) surface.setPadding(20, 200, 20, 0);
                 View render = (View) composeView.getConstructor(Context.class).newInstance(activity);
                 composeView.getMethod("setContent", function2).invoke(render, screen);
                 surface.addView(render, new FrameLayout.LayoutParams(-1, status ? -2 : -1));
@@ -271,11 +271,19 @@ public final class ThreadSmoke extends Instrumentation {
         if (!condition) throw new AssertionError(message);
     }
 
+    /** Walks the tree: Compose does not answer findAccessibilityNodeInfosByText. */
     private android.view.accessibility.AccessibilityNodeInfo find(String text) {
-        android.view.accessibility.AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
-        if (root == null) return null;
-        for (android.view.accessibility.AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(text))
-            return node;
+        return find(getUiAutomation().getRootInActiveWindow(), text);
+    }
+
+    private static android.view.accessibility.AccessibilityNodeInfo find(
+            android.view.accessibility.AccessibilityNodeInfo node, String text) {
+        if (node == null) return null;
+        if (node.getText() != null && node.getText().toString().contains(text)) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            android.view.accessibility.AccessibilityNodeInfo found = find(node.getChild(i), text);
+            if (found != null) return found;
+        }
         return null;
     }
 
