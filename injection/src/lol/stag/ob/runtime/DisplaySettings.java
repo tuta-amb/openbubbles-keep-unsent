@@ -159,6 +159,12 @@ public final class DisplaySettings {
             DOWNLOAD_WIFI_ONLY, composer);
     }
 
+    public static void versionRow(Composer composer) {
+        composer.startReplaceGroup(1789535216);
+        SettingRowsKt.SettingLink("Patch version", PatchVersion.VALUE, null, () -> Unit.INSTANCE, composer, 0, 4);
+        composer.endReplaceGroup();
+    }
+
     public static void wallpaperRow(Chat chat, Composer composer) {
         String guid = chat.getGuid();
         if (hasChat(guid)) switchRow(1789535213, "Hide conversation wallpaper",

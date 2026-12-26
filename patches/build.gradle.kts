@@ -32,10 +32,25 @@ val compileHostStubs by tasks.registering(JavaCompile::class) {
     options.release.set(8)
     destinationDirectory.set(layout.buildDirectory.dir("injection/stubs"))
 }
+// The patched app shows this in Settings, so an installed build can be identified.
+val patchVersionSource = layout.buildDirectory.dir("generated/patchVersion")
+val generatePatchVersion by tasks.registering {
+    val value = project.version.toString()
+    inputs.property("version", value)
+    outputs.dir(patchVersionSource)
+    doLast {
+        patchVersionSource.get().file("lol/stag/ob/runtime/PatchVersion.java").asFile.apply {
+            parentFile.mkdirs()
+            writeText("package lol.stag.ob.runtime;\n\nfinal class PatchVersion {\n    static final String VALUE = \"$value\";\n}\n")
+        }
+    }
+}
+
 fun injectionBundle(name: String, vararg sources: String) {
     val helper = tasks.register<JavaCompile>("compile${name}Helper") {
         source(injection.dir("src"))
         include(*sources)
+        if (name == "Settings") source(files(patchVersionSource).builtBy(generatePatchVersion))
         classpath = pinCompile + files(compileHostStubs)
         if (name == "Receipt" || name == "AutoDownload") classpath += files(tasks.named("compileSettingsHelper"))
         options.release.set(8)
@@ -70,7 +85,7 @@ fun injectionBundle(name: String, vararg sources: String) {
 injectionBundle("Pin", "**/Coordinates.java", "**/ManualPin.java")
 
 injectionBundle("Dates", "**/MessageDates.java")
-injectionBundle("Settings", "**/DisplaySettings.java")
+injectionBundle("Settings", "**/DisplaySettings.java", "**/PatchVersion.java")
 injectionBundle("Receipt", "**/ManualReceipt.java", "**/ReceiptModes.java")
 injectionBundle("EmojiSearch", "**/EmojiSearch.java", "**/EmojiNames.java")
 injectionBundle("Unsent", "**/UnsentTint.java")

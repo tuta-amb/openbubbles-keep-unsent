@@ -21,7 +21,7 @@ import java.util.Map;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Tests installed patch code and renders the eight native rows with offline synthetic chats. */
+/** Tests installed patch code and renders the native rows with offline synthetic chats. */
 public final class SettingsSmoke extends Instrumentation {
     private final AtomicReference<Throwable> uiFailure = new AtomicReference<>();
 
@@ -226,7 +226,7 @@ public final class SettingsSmoke extends Instrumentation {
         Method wrap = loader.loadClass("androidx.compose.runtime.internal.ComposableLambdaKt")
             .getMethod("composableLambdaInstance", int.class, boolean.class, Object.class);
         Class<?> modes = loader.loadClass("lol.stag.ob.runtime.ReceiptModes");
-        String[] titles = { "typingDefaultRow", "linkPreviewRow", "globalRow", "typingChatRow", "wallpaperRow", "chatRow", "wifiDownloadRow" };
+        String[] titles = { "typingDefaultRow", "linkPreviewRow", "globalRow", "typingChatRow", "wallpaperRow", "chatRow", "wifiDownloadRow", "versionRow" };
         int[] calls = new int[titles.length];
         AtomicReference<LinearLayout> surface = new AtomicReference<>();
         runOnMainSync(() -> {
@@ -237,11 +237,11 @@ public final class SettingsSmoke extends Instrumentation {
                 for (int i = 0; i < titles.length; i++) {
                     final int index = i;
                     Class<?> owner = i == 2 || i == 5 ? modes : settings;
-                    Method row = i < 3 || i == 6 ? owner.getMethod(titles[i], composer) : owner.getMethod(titles[i], chat, composer);
+                    Method row = i < 3 || i >= 6 ? owner.getMethod(titles[i], composer) : owner.getMethod(titles[i], chat, composer);
                     Object body = Proxy.newProxyInstance(loader, new Class<?>[] { function }, (p, m, args) -> {
                         if ("invoke".equals(m.getName())) {
                             try {
-                                if (index < 3 || index == 6) row.invoke(null, args[0]);
+                                if (index < 3 || index >= 6) row.invoke(null, args[0]);
                                 else row.invoke(null, first, args[0]);
                                 calls[index]++;
                             } catch (Throwable error) { uiFailure.compareAndSet(null, error); }

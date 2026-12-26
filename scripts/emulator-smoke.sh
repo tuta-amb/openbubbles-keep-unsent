@@ -64,7 +64,7 @@ fi
 settings_pass=0
 if run_fixture SettingsSmoke OB_SETTINGS_OK settings-test.txt; then
   settings_pass=1
-  printf '%s\n' 'Offline settings tests passed: stock typing gate, default and chat overrides, scoped merged routing, wallpaper and link choices, receipt mode and legacy precedence, and seven rendered rows.'
+  printf '%s\n' 'Offline settings tests passed: stock typing gate, default and chat overrides, scoped merged routing, wallpaper and link choices, receipt mode and legacy precedence, and eight rendered rows.'
 else
   printf '%s\n' 'Offline settings tests did not pass.' >&2
 fi

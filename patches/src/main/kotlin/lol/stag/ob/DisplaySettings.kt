@@ -28,6 +28,8 @@ internal val displaySettings = bytecodePatch {
         val superCall = code.oneCall("Landroid/app/Application;", "onCreate")
         checked(superCall == 0 && code.registerCount == 7, "private settings initialization")
         start.addInstructions(superCall + 1, "invoke-static {p0}, $DISPLAY_SETTINGS->init(Landroid/content/Context;)V")
+        // Added before any dependent patch adds a row, so it stays below all of them.
+        mutableClassDefBy(SETTINGS_SCREEN).addGlobalSetting("versionRow")
     }
 }
 
