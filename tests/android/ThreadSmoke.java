@@ -270,9 +270,23 @@ public final class ThreadSmoke extends Instrumentation {
         return null;
     }
 
+    private static void describe(android.view.accessibility.AccessibilityNodeInfo node, StringBuilder into) {
+        if (node == null) return;
+        if (node.getText() != null) into.append('[').append(node.getText()).append(']');
+        if (node.getContentDescription() != null) into.append('(').append(node.getContentDescription()).append(')');
+        for (int i = 0; i < node.getChildCount(); i++) describe(node.getChild(i), into);
+    }
+
     private void tap(String text) throws Exception {
         android.view.accessibility.AccessibilityNodeInfo node = find(text);
-        require(node != null, "nothing on screen says " + text);
+        // Compose fills the accessibility tree only once something has asked for it.
+        for (int i = 0; node == null && i < 10; i++) { SystemClock.sleep(500); node = find(text); }
+        if (node == null) {
+            StringBuilder seen = new StringBuilder();
+            describe(getUiAutomation().getRootInActiveWindow(), seen);
+            android.util.Log.e("OB_STATUS", "screen: " + seen);
+            throw new AssertionError("nothing on screen says " + text + "; screen has: " + seen);
+        }
         android.graphics.Rect bounds = new android.graphics.Rect();
         node.getBoundsInScreen(bounds);
         shell("input tap " + bounds.centerX() + " " + bounds.centerY());
