@@ -122,6 +122,8 @@ public final class ThreadSmoke extends Instrumentation {
             set(message, "setText", String.class, i < texts.length ? texts[i] : "Reply " + i);
             set(message, "setDateCreated", Date.class, new Date(1735000000000L + i * 60000L));
             set(message, "setFromMe", Boolean.class, i == 1);
+            if (i == 1 && "status".equals(args.getString("screen")))
+                set(message, "setDateDelivered", Date.class, new Date(1735000000000L + 90000L));
             if (i > 0) set(message, "setThreadOriginatorGuid", String.class, root);
             Object relation = messageClass.getMethod("getChat").invoke(message);
             relation.getClass().getMethod("setTarget", Object.class).invoke(relation, chat);
@@ -179,6 +181,17 @@ public final class ThreadSmoke extends Instrumentation {
                 else values[i] = value(types[i]);
             }
         }
+        boolean status = "status".equals(args.getString("screen"));
+        if (status) {
+            for (Method method : view.getDeclaredMethods()) if (method.getName().equals("DeliveryStatusText")) overlay = method;
+            overlay.setAccessible(true);
+            types = overlay.getParameterTypes();
+            values = new Object[types.length];
+            for (Object sent : (java.util.List<?>) messages.getClass().getMethod("getAll").invoke(messages))
+                if (Boolean.TRUE.equals(sent.getClass().getMethod("isFromMe").invoke(sent))) values[0] = sent;
+            values[1] = false;
+            values[3] = 0;
+        }
         final Method call = overlay;
         final Class<?>[] parameters = types;
         final Object[] fixed = values;
@@ -217,6 +230,7 @@ public final class ThreadSmoke extends Instrumentation {
             try {
                 FrameLayout surface = new FrameLayout(activity);
                 surface.setBackgroundColor(Color.WHITE);
+                if (status) surface.setPadding(80, 600, 0, 0);
                 View render = (View) composeView.getConstructor(Context.class).newInstance(activity);
                 composeView.getMethod("setContent", function2).invoke(render, screen);
                 surface.addView(render, new FrameLayout.LayoutParams(-1, -1));
@@ -228,11 +242,41 @@ public final class ThreadSmoke extends Instrumentation {
         result.putString("OB_THREAD_LOG", shell("logcat -d -s THREAD_DEBUG:D").replace('\n', '|'));
         if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering: 60 message"))
             throw new AssertionError("thread without its starter did not open with all replies: " + result.getString("OB_THREAD_LOG"));
+        if (status) {
+            // Real touches on the status line itself: open the dates, then close them again.
+            require(find("Sent: ") == null, "dates were open before any tap");
+            tap("Delivered");
+            require(find("Sent: ") != null && find("Delivered: ") != null, "tapping the status line showed no dates");
+            tap("Sent: ");
+            require(find("Sent: ") == null && find("Delivered") != null, "a second tap did not close the dates");
+            tap("Delivered");
+        }
         Bitmap shot = getUiAutomation().takeScreenshot();
         Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         small.compress(Bitmap.CompressFormat.PNG, 100, png);
         result.putString("OB_THREAD_PIXELS", android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP));
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private android.view.accessibility.AccessibilityNodeInfo find(String text) {
+        android.view.accessibility.AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+        if (root == null) return null;
+        for (android.view.accessibility.AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(text))
+            return node;
+        return null;
+    }
+
+    private void tap(String text) throws Exception {
+        android.view.accessibility.AccessibilityNodeInfo node = find(text);
+        require(node != null, "nothing on screen says " + text);
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        node.getBoundsInScreen(bounds);
+        shell("input tap " + bounds.centerX() + " " + bounds.centerY());
+        SystemClock.sleep(1500);
     }
 
     private String shell(String command) throws Exception {
