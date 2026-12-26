@@ -30,6 +30,8 @@ val keepUnsent = bytecodePatch(
     default = false,
 ) {
     compatibleWith(openBubbles)
+    // Stock bug fix carried by the patch every build enables.
+    dependsOn(threadStarterFallback)
     extendWith("manual-unsent.mpe")
     execute {
         val methods = mutableClassDefBy(CHAT_VIEW).methods

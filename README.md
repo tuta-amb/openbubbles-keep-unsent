@@ -16,6 +16,8 @@ Independent, opt-in Morphe patches for the Android Kotlin app `com.openbubbles.m
 | **Limit automatic attachment downloads** | Adds **Auto-download on Wi-Fi only** to main Settings (off until you turn it on). With it on, cellular and metered networks wait for a tap. While Android Data Saver is on, automatic downloads pause whether or not the option is on. The stock **Download Attachments Automatically** switch still turns everything off. Tap to download; voice messages and photos in a stack fetch on the first tap. Stickers still load as before, and a download already running is not cancelled. |
 | **Install alongside stock OpenBubbles** | Installs as `com.openbubbles.messaging.patched`, named **OpenBubbles Patched** with a purple icon, so the store app can stay. It is a separate app with its own data and needs its own activation and sign-in. Not tried with a real sign-in. |
 
+**Keep incoming unsent messages** also carries a stock bug fix: in a merged conversation, a reply thread whose first message is not stored on this install now opens with the replies that are, instead of an invisible overlay.
+
 Main Settings shows the installed **Patch version**. Android app info keeps the stock 2.0.0.
 
 The bundle does not change Apple's messaging protocol, settings on another device, or how someone else's client chooses to report status. No app APKs, account data, or signing keys belong in this repo.
