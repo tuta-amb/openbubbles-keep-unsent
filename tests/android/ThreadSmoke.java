@@ -189,6 +189,8 @@ public final class ThreadSmoke extends Instrumentation {
             values = new Object[types.length];
             for (Object sent : (java.util.List<?>) messages.getClass().getMethod("getAll").invoke(messages))
                 if (Boolean.TRUE.equals(sent.getClass().getMethod("isFromMe").invoke(sent))) values[0] = sent;
+            // A freshly loaded message computes its delivery state before its dates are set.
+            values[0].getClass().getMethod("setDateDelivered", Date.class).invoke(values[0], new Date(1735000000000L + 90000L));
             values[1] = false;
             values[3] = 0;
         }
