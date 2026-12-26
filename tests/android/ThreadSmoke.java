@@ -115,10 +115,11 @@ public final class ThreadSmoke extends Instrumentation {
             .putBoolean("receipt_sent_read:" + root, "menusent".equals(args.getString("screen"))).commit();
         Class<?> messageClass = loader.loadClass(APP + "backend.db.Message");
         String[] texts = {"Thread root message", "First reply in the thread", "Second reply in the thread"};
-        for (int i = orphan ? 1 : 0; i < texts.length; i++) {
+        // The orphan thread has more than stock's first page of 40, to cover the page size on that path.
+        for (int i = orphan ? 1 : 0; i < (orphan ? 61 : texts.length); i++) {
             Object message = messageClass.getConstructor().newInstance();
             set(message, "setGuid", String.class, i == 0 ? root : root.substring(0, root.length() - 1) + i);
-            set(message, "setText", String.class, texts[i]);
+            set(message, "setText", String.class, i < texts.length ? texts[i] : "Reply " + i);
             set(message, "setDateCreated", Date.class, new Date(1735000000000L + i * 60000L));
             set(message, "setFromMe", Boolean.class, i == 1);
             if (i > 0) set(message, "setThreadOriginatorGuid", String.class, root);
@@ -225,8 +226,8 @@ public final class ThreadSmoke extends Instrumentation {
         SystemClock.sleep(6000);
         if (problem.get() != null) throw new AssertionError("overlay did not compose", problem.get());
         result.putString("OB_THREAD_LOG", shell("logcat -d -s THREAD_DEBUG:D").replace('\n', '|'));
-        if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering"))
-            throw new AssertionError("thread without its starter never opened: " + result.getString("OB_THREAD_LOG"));
+        if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering: 60 message"))
+            throw new AssertionError("thread without its starter did not open with all replies: " + result.getString("OB_THREAD_LOG"));
         Bitmap shot = getUiAutomation().takeScreenshot();
         Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
