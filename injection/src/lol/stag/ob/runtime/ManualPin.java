@@ -66,10 +66,12 @@ public final class ManualPin {
             File file = null;
             try {
                 // The iPhone titles the pin after the file name, and tells a location from a contact card
-                // by its ending. Each pin gets its own folder so equal titles never collide.
+                // by the .loc.vcf ending. Apple names a current location CL.loc.vcf and a named place
+                // after itself. Each pin gets its own folder so equal names never collide.
                 File folder = File.createTempFile("pin-", "", context.getCacheDir());
                 if (!folder.delete() || !folder.mkdir()) throw new IOException("no pin folder");
-                file = new File(folder, label.replace('/', '-') + "-CL.loc.vcf");
+                file = new File(folder,
+                    (DEFAULT_TITLE.equals(label) ? "CL" : label.replace('/', '-')) + ".loc.vcf");
                 try (FileOutputStream out = new FileOutputStream(file)) {
                     out.write(titled(AppleLocation.INSTANCE.toVcf(latitude, longitude), label)
                         .getBytes(StandardCharsets.UTF_8));
