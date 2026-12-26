@@ -242,6 +242,11 @@ public final class ThreadSmoke extends Instrumentation {
         result.putString("OB_THREAD_LOG", shell("logcat -d -s THREAD_DEBUG:D").replace('\n', '|'));
         if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering: 60 message"))
             throw new AssertionError("thread without its starter did not open with all replies: " + result.getString("OB_THREAD_LOG"));
+        Bitmap shot = getUiAutomation().takeScreenshot();
+        Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        small.compress(Bitmap.CompressFormat.PNG, 100, png);
+        result.putString("OB_THREAD_PIXELS", android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP));
         if (status) {
             // Real touches on the status line itself: open the dates, then close them again.
             require(find("Sent: ") == null, "dates were open before any tap");
@@ -251,11 +256,6 @@ public final class ThreadSmoke extends Instrumentation {
             require(find("Sent: ") == null && find("Delivered") != null, "a second tap did not close the dates");
             tap("Delivered");
         }
-        Bitmap shot = getUiAutomation().takeScreenshot();
-        Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
-        ByteArrayOutputStream png = new ByteArrayOutputStream();
-        small.compress(Bitmap.CompressFormat.PNG, 100, png);
-        result.putString("OB_THREAD_PIXELS", android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP));
     }
 
     private static void require(boolean condition, String message) {
