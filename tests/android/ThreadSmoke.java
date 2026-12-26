@@ -226,6 +226,7 @@ public final class ThreadSmoke extends Instrumentation {
             return unit;
         });
         Object screen = wrap.invoke(null, 85017602, true, rootBody);
+        AtomicReference<View> rendered = new AtomicReference<>();
         runOnMainSync(() -> {
             try {
                 FrameLayout surface = new FrameLayout(activity);
@@ -233,7 +234,8 @@ public final class ThreadSmoke extends Instrumentation {
                 if (status) surface.setPadding(80, 600, 0, 0);
                 View render = (View) composeView.getConstructor(Context.class).newInstance(activity);
                 composeView.getMethod("setContent", function2).invoke(render, screen);
-                surface.addView(render, new FrameLayout.LayoutParams(-1, -1));
+                surface.addView(render, new FrameLayout.LayoutParams(-1, status ? -2 : -1));
+                if (status) rendered.set(render);
                 activity.addContentView(surface, new FrameLayout.LayoutParams(-1, -1));
             } catch (Throwable error) { problem.compareAndSet(null, error); }
         });
@@ -248,6 +250,11 @@ public final class ThreadSmoke extends Instrumentation {
         small.compress(Bitmap.CompressFormat.PNG, 100, png);
         result.putString("OB_THREAD_PIXELS", android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP));
         if (status) {
+            Object state = values[0] == null ? "no message" : ((Object) values[0]).getClass().getMethod("getDeliveryStateFlow").invoke(values[0]);
+            if (values[0] != null) state = loader.loadClass("kotlinx.coroutines.flow.StateFlow").getMethod("getValue").invoke(state);
+            android.util.Log.e("OB_STATUS", "state " + state + " size " + rendered.get().getWidth() + "x" + rendered.get().getHeight());
+            result.putString("OB_STATUS", "state " + state + " size " + rendered.get().getWidth() + "x" + rendered.get().getHeight()
+                + " log " + shell("logcat -d -t 400 AndroidRuntime:E Compose:V ComposeInternal:V System.err:W *:S").replace('\n', '|'));
             // Real touches on the status line itself: open the dates, then close them again.
             require(find("Sent: ") == null, "dates were open before any tap");
             tap("Delivered");
