@@ -108,14 +108,16 @@ public final class ThreadSmoke extends Instrumentation {
         put.invoke(chats, chat);
 
         target.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE).edit().putInt("receipt_mode", 1).commit();
-        String root = "9A500C88-F40D-452E-B320-A96D33199800";
+        // "orphan": a merged conversation whose thread starter is not in this database.
+        boolean orphan = "orphan".equals(args.getString("screen"));
+        String root = orphan ? "7C000000-F40D-452E-B320-A96D33199800" : "9A500C88-F40D-452E-B320-A96D33199800";
         target.getSharedPreferences("openbubbles_patch_settings", Context.MODE_PRIVATE).edit()
             .putBoolean("receipt_sent_read:" + root, "menusent".equals(args.getString("screen"))).commit();
         Class<?> messageClass = loader.loadClass(APP + "backend.db.Message");
         String[] texts = {"Thread root message", "First reply in the thread", "Second reply in the thread"};
-        for (int i = 0; i < texts.length; i++) {
+        for (int i = orphan ? 1 : 0; i < texts.length; i++) {
             Object message = messageClass.getConstructor().newInstance();
-            set(message, "setGuid", String.class, i == 0 ? root : "9A500C88-F40D-452E-B320-A96D3319980" + i);
+            set(message, "setGuid", String.class, i == 0 ? root : root.substring(0, root.length() - 1) + i);
             set(message, "setText", String.class, texts[i]);
             set(message, "setDateCreated", Date.class, new Date(1735000000000L + i * 60000L));
             set(message, "setFromMe", Boolean.class, i == 1);
@@ -123,6 +125,19 @@ public final class ThreadSmoke extends Instrumentation {
             Object relation = messageClass.getMethod("getChat").invoke(message);
             relation.getClass().getMethod("setTarget", Object.class).invoke(relation, chat);
             put.invoke(messages, message);
+        }
+
+        Object shown = chat;
+        if (orphan) {
+            Object routing = null, merged = null;
+            for (java.lang.reflect.Constructor<?> c : loader.loadClass(APP + "backend.domain.MergedChat$Routing").getConstructors())
+                if (c.getParameterTypes().length == 3) {
+                    Class<?>[] p = c.getParameterTypes();
+                    routing = c.newInstance(value(p[0]), value(p[1]), value(p[2]));
+                }
+            for (java.lang.reflect.Constructor<?> c : loader.loadClass(APP + "backend.domain.MergedChat").getConstructors())
+                if (c.getParameterTypes().length == 2) merged = c.newInstance(Collections.singletonList(chat), routing);
+            shown = merged;
         }
 
         Class<?> composeView = loader.loadClass("androidx.compose.ui.platform.ComposeView");
@@ -137,7 +152,7 @@ public final class ThreadSmoke extends Instrumentation {
         Object[] values = new Object[types.length];
         for (int i = 0; i < types.length; i++) {
             String name = types[i].getName();
-            if (i == 0) values[i] = chat;
+            if (i == 0) values[i] = shown;
             else if (name.equals("java.lang.String")) values[i] = root;
             else if (name.equals("androidx.compose.ui.Modifier")) values[i] = types[i].getField("Companion").get(null);
             else if (name.equals("androidx.compose.runtime.Composer")) values[i] = null;
@@ -210,6 +225,8 @@ public final class ThreadSmoke extends Instrumentation {
         SystemClock.sleep(6000);
         if (problem.get() != null) throw new AssertionError("overlay did not compose", problem.get());
         result.putString("OB_THREAD_LOG", shell("logcat -d -s THREAD_DEBUG:D").replace('\n', '|'));
+        if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering"))
+            throw new AssertionError("thread without its starter never opened: " + result.getString("OB_THREAD_LOG"));
         Bitmap shot = getUiAutomation().takeScreenshot();
         Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
