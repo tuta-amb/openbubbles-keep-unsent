@@ -2,6 +2,7 @@ package lol.stag.ob.runtime;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -17,6 +18,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 public final class ManualPin {
+    private static final String DEFAULT_TITLE = "Current Location";
+    // Keeps the file name within the 255 byte limit in any script.
+    private static final int MAX_TITLE = 60;
+
     private ManualPin() {}
 
     public static Function0<Unit> wrap(Context context, MessageComposerState state,
@@ -35,8 +40,14 @@ public final class ManualPin {
         form.setPadding(padding, 0, padding, 0);
         EditText lat = coordinate(context, "Latitude (−90 to 90)");
         EditText lon = coordinate(context, "Longitude (−180 to 180)");
+        EditText title = new EditText(context);
+        title.setHint("Title (optional)");
+        title.setSingleLine(true);
+        title.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_TITLE)});
         form.addView(lat);
         form.addView(lon);
+        form.addView(title);
         AlertDialog dialog = new AlertDialog.Builder(context)
             .setTitle("Choose a map pin")
             .setMessage("Enter coordinates to attach a pin. Nothing is sent until you hit Send.")
@@ -51,12 +62,17 @@ public final class ManualPin {
             if (latitude == null) lat.setError("Enter a latitude between −90 and 90");
             if (longitude == null) lon.setError("Enter a longitude between −180 and 180");
             if (latitude == null || longitude == null) return;
+            String label = label(title.getText().toString());
             File file = null;
             try {
-                // The receiving side tells a location from a contact card by this file name ending.
-                file = File.createTempFile("temp-pin-", "-CL.loc.vcf", context.getCacheDir());
+                // The iPhone titles the pin after the file name, and tells a location from a contact card
+                // by its ending. Each pin gets its own folder so equal titles never collide.
+                File folder = File.createTempFile("pin-", "", context.getCacheDir());
+                if (!folder.delete() || !folder.mkdir()) throw new IOException("no pin folder");
+                file = new File(folder, label.replace('/', '-') + "-CL.loc.vcf");
                 try (FileOutputStream out = new FileOutputStream(file)) {
-                    out.write(AppleLocation.INSTANCE.toVcf(latitude, longitude).getBytes(StandardCharsets.UTF_8));
+                    out.write(titled(AppleLocation.INSTANCE.toVcf(latitude, longitude), label)
+                        .getBytes(StandardCharsets.UTF_8));
                 }
             } catch (IOException e) {
                 if (file != null) file.delete();
@@ -69,6 +85,18 @@ public final class ManualPin {
             onDone.invoke();
         }));
         dialog.show();
+    }
+
+    /** The typed title on one line, or the stock name when nothing usable was typed. */
+    private static String label(String typed) {
+        String clean = typed.replaceAll("\\p{Cntrl}", " ").trim().replaceFirst("^[.\\s]+", "");
+        return clean.isEmpty() ? DEFAULT_TITLE : clean;
+    }
+
+    private static String titled(String vcf, String label) {
+        String value = label.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;");
+        return vcf.replace("N:;" + DEFAULT_TITLE + ";;;", "N:;" + value + ";;;")
+            .replace("FN:" + DEFAULT_TITLE, "FN:" + value);
     }
 
     private static EditText coordinate(Context context, String hint) {

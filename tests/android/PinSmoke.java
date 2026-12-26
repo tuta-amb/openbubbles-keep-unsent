@@ -25,12 +25,15 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Runs only on a fresh, offline CI emulator. Never shipped or used on user data. */
 public final class PinSmoke extends Instrumentation {
+    private String pixels;
+
     @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
 
     @Override public void onStart() {
         final Bundle result = new Bundle();
         try {
             testDialogAndDraft();
+            result.putString("OB_PIN_PIXELS", pixels);
             result.putString("OB_PIN_OK", "true");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
@@ -97,7 +100,33 @@ public final class PinSmoke extends Instrumentation {
         require("-CL.loc.vcf".equals(suffix), "stock location file name changed: " + suffix);
         String name = (String) draft.getClass().getMethod("getFileName").invoke(draft);
         require(name.endsWith(suffix) && path.endsWith(suffix), "pin would arrive as a contact card: " + name);
+        require(name.equals("Current Location" + suffix), "blank title did not use the stock name: " + name);
         Files.deleteIfExists(Paths.get(path));
+
+        done.set(false);
+        runOnMainSync(open);
+        if (problem.get() != null) throw new AssertionError("could not open the titled pin dialog", problem.get());
+        require(awaitText("Choose a map pin") != null, "titled pin dialog not found");
+        setCoordinate(0, "40.25");
+        setCoordinate(1, "-73.25");
+        setCoordinate(2, "Cafe; 5/6, upstairs");
+        SystemClock.sleep(700);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        android.graphics.Bitmap shot = getUiAutomation().takeScreenshot();
+        android.graphics.Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true)
+            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+        pixels = android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP);
+        click("Attach pin");
+        waitForIdleSync();
+        List<?> titled = attachments(stateClass, state.get());
+        require(titled.size() == 2, "titled pin was not attached");
+        Object pin = titled.get(1);
+        String pinName = (String) pin.getClass().getMethod("getFileName").invoke(pin);
+        require(pinName.equals("Cafe; 5-6, upstairs" + suffix), "title missing from the file name: " + pinName);
+        String card = new String(Files.readAllBytes(Paths.get(
+            (String) pin.getClass().getMethod("getLocalPath").invoke(pin))), StandardCharsets.UTF_8);
+        require(card.contains("FN:Cafe\\; 5/6\\, upstairs") && card.contains("N:;Cafe\\; 5/6\\, upstairs;;;"),
+            "title missing from the vCard");
 
         done.set(false);
         runOnMainSync(open);
@@ -105,7 +134,7 @@ public final class PinSmoke extends Instrumentation {
         click("Use GPS");
         waitForIdleSync();
         require(gps.get() && !done.get(), "Use GPS did not take the separate stock callback");
-        require(attachments(stateClass, state.get()).size() == 1, "GPS callback changed the manual draft");
+        require(attachments(stateClass, state.get()).size() == 2, "GPS callback changed the manual drafts");
     }
 
     private static Object callback(ClassLoader loader, Class<?> type, Object unit, AtomicBoolean flag) {
@@ -172,7 +201,7 @@ public final class PinSmoke extends Instrumentation {
         List<AccessibilityNodeInfo> edits = new ArrayList<>();
         findEdits(root, edits);
         edits.sort(Comparator.comparingInt(n -> { Rect r = new Rect(); n.getBoundsInScreen(r); return r.top; }));
-        require(edits.size() == 2, "coordinate dialog did not expose both editable fields");
+        require(edits.size() == 3, "pin dialog did not expose both coordinates and the title");
         Bundle args = new Bundle();
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         require(edits.get(index).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args), "could not enter a coordinate");
