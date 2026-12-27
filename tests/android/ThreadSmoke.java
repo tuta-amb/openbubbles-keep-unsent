@@ -244,8 +244,8 @@ public final class ThreadSmoke extends Instrumentation {
         SystemClock.sleep(6000);
         if (problem.get() != null) throw new AssertionError("overlay did not compose", problem.get());
         result.putString("OB_THREAD_LOG", shell("logcat -d -s THREAD_DEBUG:D").replace('\n', '|'));
-        if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering: 60 message"))
-            throw new AssertionError("thread without its starter did not open with all replies: " + result.getString("OB_THREAD_LOG"));
+        if (orphan && !result.getString("OB_THREAD_LOG").contains(root + " gathering: 40 message"))
+            throw new AssertionError("thread without its starter did not open with its first page: " + result.getString("OB_THREAD_LOG"));
         Bitmap shot = getUiAutomation().takeScreenshot();
         Bitmap small = Bitmap.createScaledBitmap(shot, 360, shot.getHeight() * 360 / shot.getWidth(), true);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
