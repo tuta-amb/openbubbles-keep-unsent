@@ -95,3 +95,4 @@ tasks.processResources { from(rootProject.file("third-party/UNICODE-LICENSE.txt"
 injectionBundle("Inline", "**/InlineEffects.java")
 
 injectionBundle("AutoDownload", "**/AutoDownload.java")
+injectionBundle("SizeLabel", "**/SizeLabel.java")

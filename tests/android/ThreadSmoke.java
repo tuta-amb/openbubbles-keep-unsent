@@ -194,6 +194,23 @@ public final class ThreadSmoke extends Instrumentation {
             values[1] = false;
             values[3] = 0;
         }
+        // "size" and "sizeretry": the label of an attachment that is not downloaded.
+        boolean size = args.getString("screen", "").startsWith("size");
+        if (size) {
+            for (Method method : view.getDeclaredMethods()) if (method.getName().equals("AttachmentLabel")) overlay = method;
+            overlay.setAccessible(true);
+            types = overlay.getParameterTypes();
+            values = new Object[types.length];
+            for (int i = 1; i < types.length; i++)
+                values[i] = types[i].getName().equals("androidx.compose.runtime.Composer") ? null : value(types[i]);
+            Object attachment = loader.loadClass(APP + "backend.db.Attachment").getConstructor().newInstance();
+            set(attachment, "setGuid", String.class, "size-fixture_0");
+            set(attachment, "setTransferName", String.class, "clip.mp4");
+            set(attachment, "setMimeType", String.class, "video/mp4");
+            set(attachment, "setTotalBytes", Long.class, 4404019L);
+            values[0] = attachment;
+            values[2] = "sizeretry".equals(args.getString("screen"));
+        }
         final Method call = overlay;
         final Class<?>[] parameters = types;
         final Object[] fixed = values;
@@ -251,6 +268,14 @@ public final class ThreadSmoke extends Instrumentation {
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         small.compress(Bitmap.CompressFormat.PNG, 100, png);
         result.putString("OB_THREAD_PIXELS", android.util.Base64.encodeToString(png.toByteArray(), android.util.Base64.NO_WRAP));
+        if (size) {
+            String line = ("sizeretry".equals(args.getString("screen")) ? "Tap to retry" : "Tap to download") + " \u00b7 4.2 MB";
+            android.view.accessibility.AccessibilityNodeInfo node = find(line);
+            for (int i = 0; node == null && i < 10; i++) { SystemClock.sleep(500); node = find(line); }
+            StringBuilder seen = new StringBuilder();
+            describe(getUiAutomation().getRootInActiveWindow(), seen);
+            require(node != null, "no line " + line + "; screen has: " + seen);
+        }
         if (status) {
             Object state = values[0] == null ? "no message" : ((Object) values[0]).getClass().getMethod("getDeliveryStateFlow").invoke(values[0]);
             if (values[0] != null) state = loader.loadClass("kotlinx.coroutines.flow.StateFlow").getMethod("getValue").invoke(state);

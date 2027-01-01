@@ -94,7 +94,9 @@ if run_fixture ThreadSmoke OB_THREAD_OK thread-test.txt -e screen thread &&
    run_fixture ThreadSmoke OB_THREAD_OK menu-test.txt -e screen menu &&
    run_fixture ThreadSmoke OB_THREAD_OK menu-sent-test.txt -e screen menusent &&
    run_fixture ThreadSmoke OB_THREAD_OK orphan-test.txt -e screen orphan &&
-   run_fixture ThreadSmoke OB_THREAD_OK status-test.txt -e screen status; then
+   run_fixture ThreadSmoke OB_THREAD_OK status-test.txt -e screen status &&
+   run_fixture ThreadSmoke OB_THREAD_OK size-test.txt -e screen size &&
+   run_fixture ThreadSmoke OB_THREAD_OK size-retry-test.txt -e screen sizeretry; then
   thread_pass=1
   printf '%s\n' 'Offline reply thread and long-press menu tests passed: both real composables rendered over a synthetic thread with manual receipts on.'
 else
